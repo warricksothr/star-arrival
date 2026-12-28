@@ -22,6 +22,9 @@ import (
 	"github.com/warricksothr/star-arrival/internal/win"
 )
 
+// version is stamped by the build: a tag, or a commit for a local build.
+var version = "dev"
+
 const (
 	name     = "StarArrival"
 	helpText = "Click Game Telemetry Passphrase in the game's Comms options to copy it. Then click this icon and choose Connect."
@@ -190,7 +193,7 @@ func (p *program) menu() []win.Item {
 	status, s := p.status, p.settings
 	p.mu.Unlock()
 	items := []win.Item{
-		{Text: name + ": " + status},
+		{Text: name + " " + version + ": " + status},
 		{},
 		{Text: "Connect with the passphrase I copied", Do: func() {
 			pass, err := p.ui.Clipboard()

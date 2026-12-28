@@ -67,8 +67,17 @@ Telemetry and arrival detection come from
 ```sh
 just ci      # vet, gofmt, tests, the Windows build
 just sample  # draw a title into bin/, on any system
-just build   # bin/star-arrival.exe
+just build   # bin/star-arrival.exe, from any system
+just run     # from WSL: build it, then restart it in Windows
+just tag v0.1.0-test1  # publish a build
 ```
+
+`just run` keeps its copy in `%LocalAppData%\StarArrival`. `just tag` pushes a
+tag, and GitHub then tests that commit, builds the program and publishes it
+with its checksum under
+[Releases](https://github.com/warricksothr/star-arrival/releases). A version
+with a dash in it is marked as a pre-release. Nothing is built on GitHub
+without a tag. The tray menu shows which version is running.
 
 To try it without the game, play a recording with `sctel replay`. Set
 `SCTEL_PASSPHRASE` to the same thing for both programs. Titles show only over
