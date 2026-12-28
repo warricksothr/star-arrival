@@ -62,8 +62,7 @@ Report a problem, including a privacy one, at
 | `internal/win` | The only package that talks to Windows. |
 
 Telemetry and arrival detection come from
-[sctel](https://github.com/warricksothr/sctel). Until it has a release, go.mod
-expects its source beside this repository, in `../sctel`.
+[sctel](https://github.com/warricksothr/sctel).
 
 ```sh
 just ci      # vet, gofmt, tests, the Windows build

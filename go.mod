@@ -3,7 +3,7 @@ module github.com/warricksothr/star-arrival
 go 1.27.0
 
 require (
-	github.com/warricksothr/sctel v0.1.0
+	github.com/warricksothr/sctel v0.0.0-20261228160553-7ed962eea6c9
 	golang.org/x/image v0.49.0
 	golang.org/x/sys v0.51.0
 )
@@ -15,5 +15,3 @@ require (
 	google.golang.org/grpc v1.86.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
-
-replace github.com/warricksothr/sctel => ../sctel
