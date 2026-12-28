@@ -62,6 +62,7 @@ func TestGuide(t *testing.T) {
 	fly(at(nil))
 	g.Replay() // the location is unknown now, so the last one counts
 	g.Disconnected()
+	g.Disconnected() // each failed attempt to reconnect says so again
 	g.Replay()
 	want := []string{"arrive Hurston / Stanton System", "interrupt", "replay Crusader", "arrive Crusader / Stanton System", "interrupt", "replay Crusader", "hide"}
 	if !slices.Equal([]string(s), want) {

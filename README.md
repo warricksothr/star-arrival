@@ -38,7 +38,8 @@ typing sound. The time before the same place shows again is
 
 "Save a picture of each title" saves what is on the screen over the game's
 window, title included, once the title is fully typed. With it on,
-Ctrl+Alt+F8 is a quick way to take one. The pictures stay on this computer, in
+Ctrl+Alt+F8 is a quick way to take one. The menu says how the last one went,
+and `log.txt` beside the pictures has the rest. The pictures stay on this computer, in
 `%LocalAppData%\StarArrival\pictures`, and show whatever the game showed,
 chat and names included.
 

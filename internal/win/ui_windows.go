@@ -40,9 +40,11 @@ type UI struct {
 	Replay func()
 	// Style returns the title size and typing volume, each 1 at 100%.
 	Style func() (size, volume float64)
-	// Picture, if it returns a function, gets that function called with a
-	// picture of the game once a title is fully typed.
-	Picture func() func(title.Title, image.Image)
+	// Pictures reports whether to take a picture of each title.
+	Pictures func() bool
+	// Picture is called with a picture of the game once a title is fully
+	// typed, or with why there is none. It runs on a goroutine of its own.
+	Picture func(title.Title, image.Image, error)
 
 	name    string
 	hwnd    uintptr // hidden; owns the tray icon and the timers
@@ -67,6 +69,11 @@ func NewUI(name string) (*UI, error) {
 	setProcessDpiAwarenessContext.Call(perMonitorV2)
 
 	u := &UI{name: name}
+	u.overlay.cut = func() {
+		if u.Pictures() {
+			go u.Picture(u.overlay.title, nil, errors.New("the title ended before it was fully typed"))
+		}
+	}
 	current = u
 	class := utf16("StarArrival")
 	wc := wndClassEx{wndProc: windows.NewCallback(windowProc), className: class}
@@ -169,7 +176,13 @@ func (u *UI) Interrupt() {
 }
 
 // Hide implements app.Screen.
-func (u *UI) Hide() { u.do(u.overlay.hide) }
+func (u *UI) Hide() {
+	u.do(func() {
+		if u.overlay.kind != sample {
+			u.overlay.hide()
+		}
+	})
+}
 
 func (u *UI) show(t title.Title, k kind) {
 	u.do(func() {
@@ -264,12 +277,12 @@ func (u *UI) picture() {
 		return
 	}
 	o.pictured = true
-	if save := u.Picture(); save != nil {
-		if img := picture(o.game); img != nil {
-			// Compressing it takes long enough to stall the drawing.
-			go save(o.title, img)
-		}
+	if !u.Pictures() {
+		return
 	}
+	img, err := picture(o.game)
+	// Compressing it takes long enough to stall the drawing.
+	go u.Picture(o.title, img, err)
 }
 
 func down(key uintptr) bool {

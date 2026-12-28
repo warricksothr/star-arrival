@@ -64,6 +64,11 @@ func main() {
 	p.guide = app.New(screen{ui}, time.Duration(p.settings.Cooldown)*time.Second)
 	ui.Menu, ui.Replay, ui.Style = p.menu, p.guide.Replay, p.style
 	ui.Picture = p.picture
+	ui.Pictures = func() bool {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		return p.settings.Pictures
+	}
 	ui.Hold(p.settings.Recording)
 
 	// The variable is for trying things out with sctel replay.
@@ -105,11 +110,12 @@ type program struct {
 	secretFile   string
 	pictures     string // folder
 
-	mu       sync.Mutex
-	settings settings.Settings
-	status   string
-	cancel   context.CancelFunc // ends the connection; nil without one
-	done     chan struct{}      // closed when it has ended
+	mu          sync.Mutex
+	settings    settings.Settings
+	status      string
+	lastPicture string
+	cancel      context.CancelFunc // ends the connection; nil without one
+	done        chan struct{}      // closed when it has ended
 }
 
 func (p *program) setStatus(s string) {
@@ -134,26 +140,46 @@ func picturesFolder(fallback string) string {
 	return filepath.Join(fallback, "pictures")
 }
 
-// picture returns how to save a picture, or nil when the player wants none.
-func (p *program) picture() func(title.Title, image.Image) {
+// picture saves a picture of a title, and says in the menu and in a log beside
+// the pictures how that went.
+func (p *program) picture(t title.Title, img image.Image, err error) {
 	p.mu.Lock()
-	s := p.settings
+	size := p.settings.Size
 	p.mu.Unlock()
-	if !s.Pictures {
-		return nil
-	}
-	return func(t title.Title, img image.Image) {
-		place := strings.Map(func(r rune) rune {
-			if r < ' ' || strings.ContainsRune(`<>:"/\|?*`, r) {
-				return '_'
-			}
-			return r
-		}, t.Name)
-		file := fmt.Sprintf("%s %s (size %d).png", time.Now().Format("2006-01-02 150405"), place, s.Size)
-		if err := savePNG(filepath.Join(p.pictures, file), img); err != nil {
-			p.ui.Notify("The picture was not saved", err.Error())
+	now := time.Now()
+	place := strings.Map(func(r rune) rune {
+		if r < ' ' || strings.ContainsRune(`<>:"/\|?*`, r) {
+			return '_'
 		}
+		return r
+	}, t.Name)
+	file := fmt.Sprintf("%s %s (size %d).png", now.Format("2006-01-02 150405"), place, size)
+	if err == nil {
+		err = savePNG(filepath.Join(p.pictures, file), img)
 	}
+	result := "saved " + file
+	last := "saved at " + now.Format("15:04:05")
+	if err != nil {
+		result = "no picture of " + t.Name + ": " + err.Error()
+		last = "none, because " + err.Error()
+		p.ui.Notify("No picture was saved", err.Error())
+	}
+	p.mu.Lock()
+	p.lastPicture = last
+	p.mu.Unlock()
+	p.log(now, result)
+}
+
+func (p *program) log(now time.Time, line string) {
+	if os.MkdirAll(p.pictures, 0o700) != nil {
+		return
+	}
+	f, err := os.OpenFile(filepath.Join(p.pictures, "log.txt"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, "%s %s %s\r\n", now.Format(time.DateTime), version, line)
 }
 
 func savePNG(name string, img image.Image) (err error) {
@@ -240,7 +266,7 @@ func (p *program) disconnect() {
 
 func (p *program) menu() []win.Item {
 	p.mu.Lock()
-	status, s := p.status, p.settings
+	status, s, last := p.status, p.settings, p.lastPicture
 	p.mu.Unlock()
 	items := []win.Item{
 		{Text: name + " " + version + ": " + status},
@@ -262,6 +288,9 @@ func (p *program) menu() []win.Item {
 			}
 		}})
 	}
+	if last == "" {
+		last = "none yet"
+	}
 	return append(items,
 		win.Item{},
 		win.Item{Text: "Play a sample title", Do: func() { p.ui.Sample(sample) }},
@@ -275,8 +304,12 @@ func (p *program) menu() []win.Item {
 		}},
 		win.Item{},
 		win.Item{Text: "Save a picture of each title", Checked: s.Pictures, Do: func() {
-			p.change(func(s *settings.Settings) { s.Pictures = !s.Pictures })
+			// The sample shows at once whether pictures work here.
+			if p.change(func(s *settings.Settings) { s.Pictures = !s.Pictures }).Pictures {
+				p.ui.Sample(sample)
+			}
 		}},
+		win.Item{Text: "Last picture: " + last},
 		win.Item{Text: "Open the pictures folder", Do: func() {
 			err := os.MkdirAll(p.pictures, 0o700)
 			if err == nil {

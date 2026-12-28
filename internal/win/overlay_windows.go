@@ -54,7 +54,8 @@ type overlay struct {
 	game     image.Rectangle
 	scene    *render.Scene
 	alpha    byte
-	pictured bool // or not wanted
+	pictured bool   // or tried
+	cut      func() // called when a title ends too soon for a picture
 }
 
 func (o *overlay) show(t title.Title, k kind, size, volume float64) {
@@ -211,6 +212,9 @@ func (o *overlay) hide() {
 	}
 	o.showing = false
 	o.scene = nil
+	if !o.pictured {
+		o.cut()
+	}
 	play(nil)
 	if !o.hold {
 		o.unmap()

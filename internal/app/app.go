@@ -20,7 +20,7 @@ type Screen interface {
 	Replay(title.Title)
 	// Interrupt hides a title from Arrive and leaves one from Replay alone.
 	Interrupt()
-	// Hide hides any title.
+	// Hide hides a title about the game.
 	Hide()
 }
 
@@ -31,6 +31,7 @@ type Guide struct {
 	mu       sync.Mutex
 	arrivals *arrival.Detector
 	where    arrival.Path // last known; menus and loading screens omit it
+	live     bool         // connected
 }
 
 // New returns a Guide that stays quiet about a place for the given time after
@@ -45,14 +46,23 @@ func New(screen Screen, cooldown time.Duration) *Guide {
 func (g *Guide) Connected() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.arrivals.Reset()
-	g.where = nil
+	g.reset(true)
 }
 
-// Disconnected hides the title of a game that is gone.
+func (g *Guide) reset(live bool) {
+	g.arrivals.Reset()
+	g.where, g.live = nil, live
+}
+
+// Disconnected hides the title of a game that is gone. It may be called again
+// while there is still no game.
 func (g *Guide) Disconnected() {
-	g.Connected()
-	g.screen.Hide()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.live {
+		g.screen.Hide()
+	}
+	g.reset(false)
 }
 
 // Frame takes the next telemetry frame.
