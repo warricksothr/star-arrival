@@ -97,7 +97,7 @@ Telemetry and arrival detection come from
 just ci      # vet, gofmt, tests, the Windows build
 just sample  # draw a title into bin/, on any system
 just build   # bin/star-arrival.exe, from any system
-just run     # from WSL: build it, then restart it in Windows
+just run     # from WSL: build it, close the running copy, start the new one
 just tag v0.1.0-test1  # publish a build
 ```
 

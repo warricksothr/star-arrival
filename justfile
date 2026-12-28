@@ -15,7 +15,7 @@ default:
 build:
     GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui -X main.version={{version}}" -o bin/star-arrival.exe ./cmd/star-arrival
 
-# From WSL: build, then replace and restart the copy running in Windows.
+# From WSL: build, close any copy running in Windows, and start the new one.
 run: build
     #!/usr/bin/env bash
     set -euo pipefail
@@ -29,17 +29,29 @@ run: build
     dir=$(cmd.exe /c 'echo %LOCALAPPDATA%' | tr -d '\r')\\StarArrival
     to=$(wslpath "$dir")
     mkdir -p "$to"
-    # Windows locks a running program's file, and lets go of it a moment after
-    # the program ends. Forced, because a program with only a tray icon does not
-    # answer a polite request; its old icon goes when the mouse passes over it.
-    taskkill.exe /F /IM star-arrival.exe >/dev/null 2>&1 || true
-    for try in 1 2 3 4 5; do
-        if cp "$exe" "$to/star-arrival.exe" 2>/dev/null; then break; fi
-        if [ "$try" = 5 ]; then echo "could not replace $dir\\star-arrival.exe" >&2; exit 1; fi
-        sleep 1
-    done
+    # Any copy counts, wherever it was started from: a browser names a second
+    # download "star-arrival (1).exe". Forced, because a program with only a
+    # tray icon does not answer a polite request; its old icon goes when the
+    # mouse passes over it.
+    ours='IMAGENAME eq star-arrival*'
+    running() { tasklist.exe /NH /FI "$ours" 2>/dev/null | grep -qi '^star-arrival'; }
+    if running; then
+        echo "closing the copy that is running"
+        taskkill.exe /F /FI "$ours" >/dev/null 2>&1 || true
+        # A new copy that starts before the old one is gone closes itself.
+        for try in {1..20}; do
+            if ! running; then break; fi
+            if [ "$try" = 20 ]; then echo "it would not close; quit it from the tray, then try again" >&2; exit 1; fi
+            sleep .5
+        done
+    fi
+    cp "$exe" "$to/star-arrival.exe"
     cmd.exe /c start "" "$dir\\star-arrival.exe"
+    sleep 1
+    if ! running; then echo "it closed again right after starting" >&2; exit 1; fi
     echo "started {{version}} from $dir"
+
+alias dev := run
 
 # A version with a dash, such as v0.1.0-test1, is published as a pre-release.
 # Tag HEAD and push the tag, which makes GitHub build and publish it.
