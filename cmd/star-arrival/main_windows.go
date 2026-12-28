@@ -6,6 +6,9 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -52,13 +55,15 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	p := &program{ui: ui, addr: *addr, settingsFile: filepath.Join(dir, "settings.json"), secretFile: filepath.Join(dir, "passphrase.bin")}
+	p := &program{ui: ui, addr: *addr, settingsFile: filepath.Join(dir, "settings.json"),
+		pictures: picturesFolder(dir), secretFile: filepath.Join(dir, "passphrase.bin")}
 	p.settings, err = settings.Load(p.settingsFile)
 	if err != nil {
 		ui.Notify("Using the default settings", err.Error())
 	}
 	p.guide = app.New(screen{ui}, time.Duration(p.settings.Cooldown)*time.Second)
 	ui.Menu, ui.Replay, ui.Style = p.menu, p.guide.Replay, p.style
+	ui.Picture = p.picture
 	ui.Hold(p.settings.Recording)
 
 	// The variable is for trying things out with sctel replay.
@@ -98,6 +103,7 @@ type program struct {
 	addr         string
 	settingsFile string
 	secretFile   string
+	pictures     string // folder
 
 	mu       sync.Mutex
 	settings settings.Settings
@@ -117,6 +123,49 @@ func (p *program) style() (size, volume float64) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return float64(p.settings.Size) / 100, float64(p.settings.Volume) / 100
+}
+
+// picturesFolder is on this computer only. The Pictures folder is often synced
+// to the cloud, and the Developer Terms keep telemetry on the player's device.
+func picturesFolder(fallback string) string {
+	if local, err := os.UserCacheDir(); err == nil {
+		return filepath.Join(local, name, "pictures")
+	}
+	return filepath.Join(fallback, "pictures")
+}
+
+// picture returns how to save a picture, or nil when the player wants none.
+func (p *program) picture() func(title.Title, image.Image) {
+	p.mu.Lock()
+	s := p.settings
+	p.mu.Unlock()
+	if !s.Pictures {
+		return nil
+	}
+	return func(t title.Title, img image.Image) {
+		place := strings.Map(func(r rune) rune {
+			if r < ' ' || strings.ContainsRune(`<>:"/\|?*`, r) {
+				return '_'
+			}
+			return r
+		}, t.Name)
+		file := fmt.Sprintf("%s %s (size %d).png", time.Now().Format("2006-01-02 150405"), place, s.Size)
+		if err := savePNG(filepath.Join(p.pictures, file), img); err != nil {
+			p.ui.Notify("The picture was not saved", err.Error())
+		}
+	}
+}
+
+func savePNG(name string, img image.Image) (err error) {
+	if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
+		return err
+	}
+	f, err := os.Create(name)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	return (&png.Encoder{CompressionLevel: png.BestSpeed}).Encode(f, img)
 }
 
 // connect follows the game with a passphrase, and saves the passphrase once
@@ -216,13 +265,26 @@ func (p *program) menu() []win.Item {
 	return append(items,
 		win.Item{},
 		win.Item{Text: "Play a sample title", Do: func() { p.ui.Sample(sample) }},
-		win.Item{Text: "Title size", Sub: p.choices(s.Size, []choice{{"Small", 75}, {"Normal", 100}, {"Large", 125}, {"Huge", 150}},
+		win.Item{Text: "Title size", Sub: p.choices(s.Size, []choice{{"Small", 75}, {"Normal", 100}, {"Large", 130}, {"Huge", 165}},
 			func(s *settings.Settings, v int) { s.Size = v })},
 		win.Item{Text: "Typing sound", Sub: p.choices(s.Volume, []choice{{"Off", 0}, {"Quiet", 18}, {"Normal", 35}, {"Loud", 70}},
 			func(s *settings.Settings, v int) { s.Volume = v })},
 		win.Item{Text: "Ready for recording (OBS)", Checked: s.Recording, Do: func() {
 			s := p.change(func(s *settings.Settings) { s.Recording = !s.Recording })
 			p.ui.Hold(s.Recording)
+		}},
+		win.Item{},
+		win.Item{Text: "Save a picture of each title", Checked: s.Pictures, Do: func() {
+			p.change(func(s *settings.Settings) { s.Pictures = !s.Pictures })
+		}},
+		win.Item{Text: "Open the pictures folder", Do: func() {
+			err := os.MkdirAll(p.pictures, 0o700)
+			if err == nil {
+				err = win.Open(p.pictures)
+			}
+			if err != nil {
+				p.ui.Notify("The folder did not open", err.Error())
+			}
 		}},
 		win.Item{},
 		win.Item{Text: "Quit", Do: p.ui.Quit},

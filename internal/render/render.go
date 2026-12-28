@@ -53,24 +53,29 @@ type Scene struct {
 // covers the game window exactly, rather than only the part it draws on.
 func New(game image.Point, t title.Title, size float64, whole bool) *Scene {
 	w, h := float64(game.X), float64(game.Y)
-	s := &Scene{Bounds: image.Rect(0, int(h*.25), int(w*.92), game.Y)}
-	width := s.Bounds.Dx() - int(w*.055)
+	unit := max(min(w*.0235, h*.042)*size, 8)
+	left, up := int(w*.055), int(h*.1) // of the text, from the corner
+	width := int(w*.92) - left
+	s := &Scene{
+		context: layout(regular, t.Context(), unit*.41, .17, 1.4, width),
+		name:    layout(light, t.Name, unit, .2, 1.15, width),
+	}
+	gap := 0
+	if s.context.height > 0 {
+		gap = int(unit * .41 * .55)
+	}
+	right := left + max(s.name.width(), s.context.width())
+	top := up + s.context.height + gap + s.name.height
+
+	// The shade reaches past the text by enough to be dark behind all of it.
+	rx, ry := min(float64(right)/.62, w*.92), min(float64(top)/.42, h*.75)
+	s.Bounds = image.Rect(0, game.Y-min(max(int(ry), top)+s.name.pad, game.Y), min(max(int(rx), right)+s.name.pad, game.X), game.Y)
 	if whole {
 		s.Bounds = image.Rectangle{Max: game}
 	}
-	s.shade = shadeMask(s.Bounds.Dx(), s.Bounds.Dy(), w*.85, h*.75)
-
-	unit := max(min(w*.039, h*.069)*size, 8)
-	left := int(w * .055)
-	s.context = layout(regular, t.Context(), unit*.41, .17, 1.4, width)
-	s.name = layout(light, t.Name, unit, .2, 1.15, width)
-	// The last line sits a tenth of the window above its bottom edge.
-	bottom := s.Bounds.Dy() - int(h*.1)
-	s.context.at = image.Pt(left, bottom-s.context.height)
-	if s.context.height > 0 {
-		bottom = s.context.at.Y - int(unit*.41*.55)
-	}
-	s.name.at = image.Pt(left, bottom-s.name.height)
+	s.shade = shadeMask(s.Bounds.Dx(), s.Bounds.Dy(), rx, ry)
+	s.context.at = image.Pt(left, s.Bounds.Dy()-up-s.context.height)
+	s.name.at = image.Pt(left, s.context.at.Y-gap-s.name.height)
 	return s
 }
 
@@ -212,6 +217,15 @@ func (l *line) wrap(face font.Face, s []rune, spacing, width float64) []float64 
 		l.chars[i] = char{row: row, end: x}
 	}
 	return starts
+}
+
+// width is how far the text reaches.
+func (l *line) width() int {
+	var w float64
+	for _, c := range l.chars {
+		w = max(w, c.end)
+	}
+	return int(math.Ceil(w))
 }
 
 func (l *line) box() image.Rectangle {

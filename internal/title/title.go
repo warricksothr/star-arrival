@@ -81,6 +81,10 @@ func (t Title) Script() Script {
 	return s
 }
 
+// Settled reports whether a title has finished typing and flickering, and has
+// been on the screen for a moment since.
+func (s Script) Settled(at time.Duration) bool { return at >= s.typed+flicker+200*time.Millisecond }
+
 // Look is what a title looks like at one moment. Two equal Looks draw the
 // same picture.
 type Look struct {

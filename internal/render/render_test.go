@@ -98,7 +98,7 @@ func TestWholeScene(t *testing.T) {
 
 func TestLongNamesWrapAndStayInside(t *testing.T) {
 	long := title.Title{Name: "Dupree Industrial Manufacturing Facility at the Far End of Hurston", Levels: []string{"Hurston", "Stanton System"}}
-	s := New(image.Pt(1280, 720), long, 1.5, false)
+	s := New(image.Pt(1280, 720), long, 2.5, false)
 	if last := s.name.chars[len(s.name.chars)-1]; last.row == 0 {
 		t.Error("did not wrap")
 	}

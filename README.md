@@ -34,6 +34,14 @@ The tray menu also plays a sample title, and sets the title size and the
 typing sound. The time before the same place shows again is
 `cooldown_seconds` in `%AppData%\StarArrival\settings.json`.
 
+### Pictures
+
+"Save a picture of each title" saves what is on the screen over the game's
+window, title included, once the title is fully typed. With it on,
+Ctrl+Alt+F8 is a quick way to take one. The pictures stay on this computer, in
+`%LocalAppData%\StarArrival\pictures`, and show whatever the game showed,
+chat and names included.
+
 ### Recording
 
 OBS's Game Capture sees only the game, so titles need a source of their own:
@@ -57,7 +65,8 @@ Cyrillic, so names in Chinese, Japanese or Korean do not appear correctly.
 ## What it does with your data
 
 - It reads telemetry from the game on this computer and sends nothing
-  anywhere. It keeps no record of where you went.
+  anywhere. It keeps no record of where you went, unless you turn on
+  pictures.
 - The passphrase is encrypted by Windows for your account, in
   `%AppData%\StarArrival`. "Forget the passphrase" deletes it.
 - It never opens the game's process or files. The title is a separate window

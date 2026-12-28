@@ -54,6 +54,7 @@ type overlay struct {
 	game     image.Rectangle
 	scene    *render.Scene
 	alpha    byte
+	pictured bool // or not wanted
 }
 
 func (o *overlay) show(t title.Title, k kind, size, volume float64) {
@@ -70,6 +71,7 @@ func (o *overlay) show(t title.Title, k kind, size, volume float64) {
 	o.start = time.Now()
 	o.followed = o.start
 	o.showing = true
+	o.pictured = false
 	play(wav)
 	o.tick()
 	o.raise()

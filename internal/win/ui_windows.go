@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"math"
 	"sync"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -39,6 +40,9 @@ type UI struct {
 	Replay func()
 	// Style returns the title size and typing volume, each 1 at 100%.
 	Style func() (size, volume float64)
+	// Picture, if it returns a function, gets that function called with a
+	// picture of the game once a title is fully typed.
+	Picture func() func(title.Title, image.Image)
 
 	name    string
 	hwnd    uintptr // hidden; owns the tray icon and the timers
@@ -232,6 +236,7 @@ func (u *UI) timer(id uintptr) {
 	switch id {
 	case timerDraw:
 		u.overlay.tick()
+		u.picture()
 		if !u.overlay.showing {
 			killTimer.Call(u.hwnd, timerDraw)
 		}
@@ -249,6 +254,21 @@ func (u *UI) timer(id uintptr) {
 			}
 		}
 		u.held = held
+	}
+}
+
+// picture takes the picture of a title when it is time.
+func (u *UI) picture() {
+	o := &u.overlay
+	if !o.showing || o.pictured || !o.script.Settled(time.Since(o.start)) {
+		return
+	}
+	o.pictured = true
+	if save := u.Picture(); save != nil {
+		if img := picture(o.game); img != nil {
+			// Compressing it takes long enough to stall the drawing.
+			go save(o.title, img)
+		}
 	}
 }
 

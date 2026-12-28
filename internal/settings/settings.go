@@ -20,6 +20,8 @@ type Settings struct {
 	Cooldown int `json:"cooldown_seconds"`
 	// Recording keeps the overlay where a recording program can find it.
 	Recording bool `json:"recording"`
+	// Pictures saves a picture of the game with each title.
+	Pictures bool `json:"pictures"`
 }
 
 // Default is what a new player gets.

@@ -46,6 +46,7 @@ var (
 	postQuitMessage               = user32.NewProc("PostQuitMessage")
 	registerClassEx               = user32.NewProc("RegisterClassExW")
 	registerWindowMessage         = user32.NewProc("RegisterWindowMessageW")
+	releaseDC                     = user32.NewProc("ReleaseDC")
 	setForegroundWindow           = user32.NewProc("SetForegroundWindow")
 	setProcessDpiAwarenessContext = user32.NewProc("SetProcessDpiAwarenessContext")
 	setTimer                      = user32.NewProc("SetTimer")
@@ -54,8 +55,10 @@ var (
 	trackPopupMenu                = user32.NewProc("TrackPopupMenu")
 	updateLayeredWindow           = user32.NewProc("UpdateLayeredWindow")
 
+	bitBlt             = gdi32.NewProc("BitBlt")
 	createCompatibleDC = gdi32.NewProc("CreateCompatibleDC")
 	createDIBSection   = gdi32.NewProc("CreateDIBSection")
+	deleteDC           = gdi32.NewProc("DeleteDC")
 	deleteObject       = gdi32.NewProc("DeleteObject")
 	gdiFlush           = gdi32.NewProc("GdiFlush")
 	selectObject       = gdi32.NewProc("SelectObject")
