@@ -5,7 +5,6 @@ import (
 	_ "embed"
 	"image"
 	"math"
-	"strings"
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
@@ -299,22 +298,4 @@ func boxBlur(src, dst []uint8, n, m, step, stride, r int) {
 			sum -= at(i - r)
 		}
 	}
-}
-
-// Missing returns the characters of s that the fonts cannot draw. The game's
-// place names are in the player's language, and the fonts have no Chinese,
-// Japanese or Korean.
-func Missing(s string) string {
-	face, err := opentype.NewFace(regular, nil)
-	if err != nil {
-		return ""
-	}
-	defer face.Close()
-	var out strings.Builder
-	for _, r := range s {
-		if _, ok := face.GlyphAdvance(r); !ok {
-			out.WriteRune(r)
-		}
-	}
-	return out.String()
 }

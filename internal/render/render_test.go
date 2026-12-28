@@ -85,15 +85,6 @@ func TestLongNamesWrapAndStayInside(t *testing.T) {
 	}
 }
 
-func TestMissing(t *testing.T) {
-	if got := Missing("New Babbage é ñ Ю"); got != "" {
-		t.Errorf("cannot draw %q", got)
-	}
-	if got := Missing("微科星"); got != "微科星" {
-		t.Errorf("Missing = %q", got)
-	}
-}
-
 // Set SAMPLE to a folder to look at the result.
 func TestSample(t *testing.T) {
 	dir := os.Getenv("SAMPLE")
