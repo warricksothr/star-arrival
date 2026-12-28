@@ -1,0 +1,51 @@
+# Public release: pushing a v* tag tests the tagged commit, builds the Windows
+# program and publishes it as a GitHub release. Nothing else builds it, so an
+# untagged push costs nothing. `just tag VERSION` pushes one.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# gh creates the release and uploads the program to it.
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        run: |
+          go vet ./...
+          GOOS=windows go vet ./...
+          go test ./...
+
+      # Go builds for Windows from Linux, and Linux runners start sooner.
+      - name: Build
+        run: |
+          mkdir -p bin
+          GOOS=windows GOARCH=amd64 go build -trimpath \
+            -ldflags "-s -w -H windowsgui -X main.version=$GITHUB_REF_NAME" \
+            -o bin/star-arrival.exe ./cmd/star-arrival
+          cd bin && sha256sum star-arrival.exe > SHA256SUMS
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then pre=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" bin/star-arrival.exe bin/SHA256SUMS \
+            --title "StarArrival $GITHUB_REF_NAME" --generate-notes --verify-tag "${pre[@]}"
