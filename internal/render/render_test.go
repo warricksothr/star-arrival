@@ -10,6 +10,8 @@ import (
 	"github.com/warricksothr/star-arrival/internal/title"
 )
 
+var normal = Style{Size: 1, Height: .1}
+
 var babbage = title.Title{Name: "New Babbage", Levels: []string{"microTech", "Stanton System"}}
 
 func draw(s *Scene, l title.Look) []byte {
@@ -32,7 +34,7 @@ func whiteBounds(s *Scene, pix []byte) image.Rectangle {
 
 func TestPlacement(t *testing.T) {
 	for _, game := range []image.Point{{1920, 1080}, {3440, 1440}, {1280, 720}} {
-		s := New(game, babbage, 1, false)
+		s := New(game, babbage, normal, false)
 		b := whiteBounds(s, draw(s, babbage.Script().Still())).Add(s.Bounds.Min)
 		left, bottom := float64(b.Min.X)/float64(game.X), 1-float64(b.Max.Y)/float64(game.Y)
 		if left < .05 || left > .065 || bottom < .095 || bottom > .125 {
@@ -44,7 +46,7 @@ func TestPlacement(t *testing.T) {
 // Premultiplied colors never exceed their alpha. Windows shows garbage when
 // they do.
 func TestPremultiplied(t *testing.T) {
-	s := New(image.Pt(1280, 720), babbage, 1, false)
+	s := New(image.Pt(1280, 720), babbage, normal, false)
 	l := babbage.Script().Still()
 	l.Text, l.Shade, l.Caret = .5, .5, true
 	pix := draw(s, l)
@@ -58,7 +60,7 @@ func TestPremultiplied(t *testing.T) {
 // Redrawing only what changed must give the same picture as starting fresh.
 func TestIncrementalDraw(t *testing.T) {
 	script := babbage.Script()
-	s := New(image.Pt(1280, 720), babbage, 1, false)
+	s := New(image.Pt(1280, 720), babbage, normal, false)
 	pix := make([]byte, s.Bounds.Dx()*s.Bounds.Dy()*4)
 	for _, k := range script.Keys {
 		l, _ := script.At(k.At)
@@ -68,7 +70,7 @@ func TestIncrementalDraw(t *testing.T) {
 		}
 	}
 	l, _ := script.At(script.Keys[len(script.Keys)-1].At)
-	if string(pix) != string(draw(New(image.Pt(1280, 720), babbage, 1, false), l)) {
+	if string(pix) != string(draw(New(image.Pt(1280, 720), babbage, normal, false), l)) {
 		t.Error("the pictures differ")
 	}
 }
@@ -78,7 +80,7 @@ func TestIncrementalDraw(t *testing.T) {
 func TestWholeScene(t *testing.T) {
 	game := image.Pt(1280, 720)
 	l := babbage.Script().Still()
-	part, whole := New(game, babbage, 1, false), New(game, babbage, 1, true)
+	part, whole := New(game, babbage, normal, false), New(game, babbage, normal, true)
 	if whole.Bounds != (image.Rectangle{Max: game}) {
 		t.Fatalf("covers %v", whole.Bounds)
 	}
@@ -98,12 +100,12 @@ func TestWholeScene(t *testing.T) {
 
 func TestLongNamesWrapAndStayInside(t *testing.T) {
 	long := title.Title{Name: "Dupree Industrial Manufacturing Facility at the Far End of Hurston", Levels: []string{"Hurston", "Stanton System"}}
-	s := New(image.Pt(1280, 720), long, 2.5, false)
+	s := New(image.Pt(1280, 720), long, Style{Size: 2.5, Height: .28}, false)
 	if last := s.name.chars[len(s.name.chars)-1]; last.row == 0 {
 		t.Error("did not wrap")
 	}
-	b := whiteBounds(s, draw(s, long.Script().Still()))
-	if b.Min.Y < 5 || b.Max.X > s.Bounds.Dx()-5 {
+	b := whiteBounds(s, draw(s, long.Script().Still())).Add(s.Bounds.Min)
+	if b.Min.Y < 5 || b.Max.X > 1280-5 || b.Max.Y > 720*3/4 {
 		t.Errorf("text runs off: %v in %v", b, s.Bounds.Size())
 	}
 }
@@ -118,7 +120,7 @@ func TestSample(t *testing.T) {
 	script := babbage.Script()
 	mid, _ := script.At(script.Keys[17].At)
 	for name, l := range map[string]title.Look{"typing": mid, "done": script.Still()} {
-		s := New(game, babbage, 1, false)
+		s := New(game, babbage, normal, false)
 		pix := draw(s, l)
 		img := image.NewRGBA(image.Rectangle{Max: game})
 		for y := range game.Y {
@@ -144,7 +146,7 @@ func TestSample(t *testing.T) {
 }
 
 func BenchmarkKeyAt4K(b *testing.B) {
-	s := New(image.Pt(3840, 2160), babbage, 1, false)
+	s := New(image.Pt(3840, 2160), babbage, normal, false)
 	pix := make([]byte, s.Bounds.Dx()*s.Bounds.Dy()*4)
 	l := babbage.Script().Still()
 	for i := range b.N {
@@ -155,6 +157,6 @@ func BenchmarkKeyAt4K(b *testing.B) {
 
 func BenchmarkLayoutAt4K(b *testing.B) {
 	for b.Loop() {
-		New(image.Pt(3840, 2160), babbage, 1, false)
+		New(image.Pt(3840, 2160), babbage, normal, false)
 	}
 }

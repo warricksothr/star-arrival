@@ -14,6 +14,8 @@ import (
 type Settings struct {
 	// Size scales the title, in percent.
 	Size int `json:"size"`
+	// Height of the title above the bottom of the window, in percent.
+	Height int `json:"height"`
 	// Volume of the typing, in percent. 0 is off.
 	Volume int `json:"volume"`
 	// Cooldown is how long, in seconds, before a place shows again.
@@ -25,7 +27,7 @@ type Settings struct {
 }
 
 // Default is what a new player gets.
-var Default = Settings{Size: 100, Volume: 35, Cooldown: 60}
+var Default = Settings{Size: 100, Height: 28, Volume: 35, Cooldown: 60}
 
 // Load reads the file. A missing file gives Default. So does a damaged one,
 // with the error, and a value out of range is brought into it.
@@ -42,6 +44,7 @@ func Load(name string) (Settings, error) {
 		return Default, fmt.Errorf("%s: %w", name, err)
 	}
 	s.Size = min(max(s.Size, 50), 200)
+	s.Height = min(max(s.Height, 2), 80)
 	s.Volume = min(max(s.Volume, 0), 100)
 	s.Cooldown = min(max(s.Cooldown, 0), 3600)
 	return s, nil

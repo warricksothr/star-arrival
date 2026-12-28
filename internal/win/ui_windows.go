@@ -3,6 +3,7 @@ package win
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -13,6 +14,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/warricksothr/star-arrival/internal/render"
 	"github.com/warricksothr/star-arrival/internal/title"
 )
 
@@ -38,8 +40,8 @@ type UI struct {
 	Menu func() []Item
 	// Replay is called when the player presses Ctrl+Alt+F8 in the game.
 	Replay func()
-	// Style returns the title size and typing volume, each 1 at 100%.
-	Style func() (size, volume float64)
+	// Style returns how titles look, and the typing volume, 1 at 100%.
+	Style func() (render.Style, float64)
 	// Pictures reports whether to take a picture of each title.
 	Pictures func() bool
 	// Picture is called with a picture of the game once a title is fully
@@ -69,9 +71,9 @@ func NewUI(name string) (*UI, error) {
 	setProcessDpiAwarenessContext.Call(perMonitorV2)
 
 	u := &UI{name: name}
-	u.overlay.cut = func() {
+	u.overlay.cut = func(why string) {
 		if u.Pictures() {
-			go u.Picture(u.overlay.title, nil, errors.New("the title ended before it was fully typed"))
+			go u.Picture(u.overlay.title, nil, fmt.Errorf("the title ended before it was fully typed: %s", why))
 		}
 	}
 	current = u
@@ -116,7 +118,7 @@ func (u *UI) Run() {
 		dispatchMessage.Call(ptr(&m))
 	}
 	u.overlay.hold = false
-	u.overlay.hide()
+	u.overlay.hide("StarArrival was closed")
 	u.overlay.unmap()
 	u.tray(trayDelete, "", "", "")
 }
@@ -146,7 +148,7 @@ func (u *UI) Listen(on bool) {
 // Hold keeps the overlay in place between titles, for a recording program.
 func (u *UI) Hold(on bool) {
 	u.do(func() {
-		u.overlay.hide()
+		u.overlay.hide("recording was switched on or off")
 		u.overlay.hold = on
 		u.overlay.rest()
 		if on {
@@ -167,10 +169,10 @@ func (u *UI) ReplayTitle(t title.Title) { u.show(t, asked) }
 func (u *UI) Sample(t title.Title) { u.show(t, sample) }
 
 // Interrupt implements app.Screen.
-func (u *UI) Interrupt() {
+func (u *UI) Interrupt(why string) {
 	u.do(func() {
 		if u.overlay.kind == arrived {
-			u.overlay.hide()
+			u.overlay.hide(why)
 		}
 	})
 }
@@ -179,15 +181,15 @@ func (u *UI) Interrupt() {
 func (u *UI) Hide() {
 	u.do(func() {
 		if u.overlay.kind != sample {
-			u.overlay.hide()
+			u.overlay.hide("the connection to the game ended")
 		}
 	})
 }
 
 func (u *UI) show(t title.Title, k kind) {
 	u.do(func() {
-		size, volume := u.Style()
-		u.overlay.show(t, k, size, volume)
+		style, volume := u.Style()
+		u.overlay.show(t, k, style, volume)
 		if u.overlay.showing {
 			setTimer.Call(u.hwnd, timerDraw, uintptr(frameTime.Milliseconds()), 0)
 		}

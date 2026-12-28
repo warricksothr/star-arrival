@@ -20,6 +20,7 @@ import (
 	"github.com/warricksothr/sctel"
 
 	"github.com/warricksothr/star-arrival/internal/app"
+	"github.com/warricksothr/star-arrival/internal/render"
 	"github.com/warricksothr/star-arrival/internal/settings"
 	"github.com/warricksothr/star-arrival/internal/title"
 	"github.com/warricksothr/star-arrival/internal/win"
@@ -125,10 +126,10 @@ func (p *program) setStatus(s string) {
 	p.ui.Status(s)
 }
 
-func (p *program) style() (size, volume float64) {
+func (p *program) style() (render.Style, float64) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return float64(p.settings.Size) / 100, float64(p.settings.Volume) / 100
+	return render.Style{Size: float64(p.settings.Size) / 100, Height: float64(p.settings.Height) / 100}, float64(p.settings.Volume) / 100
 }
 
 // picturesFolder is on this computer only. The Pictures folder is often synced
@@ -144,7 +145,7 @@ func picturesFolder(fallback string) string {
 // the pictures how that went.
 func (p *program) picture(t title.Title, img image.Image, err error) {
 	p.mu.Lock()
-	size := p.settings.Size
+	s := p.settings
 	p.mu.Unlock()
 	now := time.Now()
 	place := strings.Map(func(r rune) rune {
@@ -153,7 +154,7 @@ func (p *program) picture(t title.Title, img image.Image, err error) {
 		}
 		return r
 	}, t.Name)
-	file := fmt.Sprintf("%s %s (size %d).png", now.Format("2006-01-02 150405"), place, size)
+	file := fmt.Sprintf("%s %s (size %d, height %d).png", now.Format("2006-01-02 150405"), place, s.Size, s.Height)
 	if err == nil {
 		err = savePNG(filepath.Join(p.pictures, file), img)
 	}
@@ -296,6 +297,8 @@ func (p *program) menu() []win.Item {
 		win.Item{Text: "Play a sample title", Do: func() { p.ui.Sample(sample) }},
 		win.Item{Text: "Title size", Sub: p.choices(s.Size, []choice{{"Small", 75}, {"Normal", 100}, {"Large", 130}, {"Huge", 165}},
 			func(s *settings.Settings, v int) { s.Size = v })},
+		win.Item{Text: "Title height", Sub: p.choices(s.Height, []choice{{"In the corner", 10}, {"Above the status icons", 28}, {"Above the chat", 54}},
+			func(s *settings.Settings, v int) { s.Height = v })},
 		win.Item{Text: "Typing sound", Sub: p.choices(s.Volume, []choice{{"Off", 0}, {"Quiet", 18}, {"Normal", 35}, {"Loud", 70}},
 			func(s *settings.Settings, v int) { s.Volume = v })},
 		win.Item{Text: "Ready for recording (OBS)", Checked: s.Recording, Do: func() {

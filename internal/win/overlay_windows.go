@@ -48,23 +48,23 @@ type overlay struct {
 	kind     kind
 	title    title.Title
 	script   title.Script
-	size     float64
+	style    render.Style
 	start    time.Time
 	followed time.Time
 	game     image.Rectangle
 	scene    *render.Scene
 	alpha    byte
-	pictured bool   // or tried
-	cut      func() // called when a title ends too soon for a picture
+	pictured bool             // or tried
+	cut      func(why string) // called when a title ends too soon for a picture
 }
 
-func (o *overlay) show(t title.Title, k kind, size, volume float64) {
-	o.hide()
+func (o *overlay) show(t title.Title, k kind, style render.Style, volume float64) {
+	o.hide("another title began")
 	game, ok := o.place(k)
 	if !ok {
 		return
 	}
-	o.title, o.script, o.kind, o.size = t, t.Script(), k, size
+	o.title, o.script, o.kind, o.style = t, t.Script(), k, style
 	if !o.fit(game) {
 		return
 	}
@@ -102,7 +102,7 @@ func (o *overlay) place(k kind) (image.Rectangle, bool) {
 
 // fit lays the title out for a game window and makes a bitmap for it.
 func (o *overlay) fit(game image.Rectangle) bool {
-	o.scene = render.New(game.Size(), o.title, o.size, o.hold)
+	o.scene = render.New(game.Size(), o.title, o.style, o.hold)
 	o.game = game
 	return o.canvas(o.scene.Bounds.Add(game.Min))
 }
@@ -189,14 +189,18 @@ func (o *overlay) tick() {
 	if now.Sub(o.followed) >= followTime {
 		o.followed = now
 		game, ok := o.place(o.kind)
-		if !ok || game != o.game && !o.fit(game) {
-			o.hide()
+		if !ok {
+			o.hide("the game was no longer in front")
+			return
+		}
+		if game != o.game && !o.fit(game) {
+			o.hide("the game window changed")
 			return
 		}
 	}
 	look, ok := o.script.At(now.Sub(o.start))
 	if !ok {
-		o.hide()
+		o.hide("it was over")
 		return
 	}
 	alpha := byte(look.All * 255)
@@ -206,14 +210,16 @@ func (o *overlay) tick() {
 	o.alpha = alpha
 }
 
-func (o *overlay) hide() {
+// hide ends a title. The reason is for the player, should it be too soon for a
+// picture.
+func (o *overlay) hide(why string) {
 	if !o.showing {
 		return
 	}
 	o.showing = false
 	o.scene = nil
 	if !o.pictured {
-		o.cut()
+		o.cut(why)
 	}
 	play(nil)
 	if !o.hold {

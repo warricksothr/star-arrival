@@ -3,7 +3,7 @@ module github.com/warricksothr/star-arrival
 go 1.27.0
 
 require (
-	github.com/warricksothr/sctel v0.0.0-20261228160553-7ed962eea6c9
+	github.com/warricksothr/sctel v0.0.0-20261228170543-d5a655525cd8
 	golang.org/x/image v0.49.0
 	golang.org/x/sys v0.51.0
 )

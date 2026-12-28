@@ -19,7 +19,7 @@ type Screen interface {
 	// Replay shows a title because the player asked for it.
 	Replay(title.Title)
 	// Interrupt hides a title from Arrive and leaves one from Replay alone.
-	Interrupt()
+	Interrupt(why string)
 	// Hide hides a title about the game.
 	Hide()
 }
@@ -73,11 +73,10 @@ func (g *Guide) Frame(f *sctel.Frame, now time.Time) {
 	if p := g.arrivals.Where(f); len(p) > 0 {
 		g.where = p
 	}
-	switch {
-	case arrived:
+	if arrived {
 		g.screen.Arrive(title.Of(path))
-	case g.away(f):
-		g.screen.Interrupt()
+	} else if why := g.away(f); why != "" {
+		g.screen.Interrupt(why)
 	}
 }
 
@@ -90,11 +89,19 @@ func (g *Guide) Replay() {
 	}
 }
 
-// away reports whether the player has left the scene a title belongs to.
-func (g *Guide) away(f *sctel.Frame) bool {
-	return f.GetGame().GetState() != telemetryv1.GameState_GAME_STATE_IN_GAME ||
-		f.GetGame().GetMenuOpen() ||
-		f.GetVehicle().GetState().GetQuantumTravel().GetState() == telemetryv1.QuantumTravelState_QUANTUM_TRAVEL_STATE_TRAVELING ||
-		len(f.GetActor().GetState().GetLocation().GetHierarchy()) == 0 ||
-		g.arrivals.Jumping()
+// away says how the player has left the scene a title belongs to, or "".
+func (g *Guide) away(f *sctel.Frame) string {
+	switch {
+	case f.GetGame().GetState() != telemetryv1.GameState_GAME_STATE_IN_GAME:
+		return "the game was loading"
+	case f.GetGame().GetMenuOpen():
+		return "the game's menu was open"
+	case f.GetVehicle().GetState().GetQuantumTravel().GetState() == telemetryv1.QuantumTravelState_QUANTUM_TRAVEL_STATE_TRAVELING:
+		return "quantum travel began"
+	case len(f.GetActor().GetState().GetLocation().GetHierarchy()) == 0:
+		return "the game stopped reporting a location"
+	case g.arrivals.Jumping():
+		return "a jump began"
+	}
+	return ""
 }

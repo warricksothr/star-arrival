@@ -2,7 +2,8 @@
 
 Cinematic location titles for Star Citizen, in the style of classic sci-fi
 films. When you arrive somewhere, its name types itself out in the lower left
-of the screen, followed by everything around it:
+of the screen, followed by everything around it. After quantum travel it
+appears as you drop out, however far away that is:
 
 ```
 New Babbage
@@ -30,8 +31,9 @@ system tray.
 Play in windowed or borderless mode. Press Ctrl+Alt+F8 in the game to show
 where you are now.
 
-The tray menu also plays a sample title, and sets the title size and the
-typing sound. The time before the same place shows again is
+The tray menu also plays a sample title, and sets the title's size and height
+and the typing sound. The normal height fits between the chat and the status
+icons. The time before the same place shows again is
 `cooldown_seconds` in `%AppData%\StarArrival\settings.json`.
 
 ### Pictures

@@ -11,7 +11,7 @@ func TestSettings(t *testing.T) {
 	if s, err := Load(name); err != nil || s != Default {
 		t.Fatalf("no file: %+v, %v", s, err)
 	}
-	want := Settings{Size: 125, Volume: 0, Cooldown: 0, Recording: true}
+	want := Settings{Size: 125, Height: 10, Volume: 0, Cooldown: 0, Recording: true}
 	if err := want.Save(name); err != nil {
 		t.Fatal(err)
 	}
@@ -19,8 +19,8 @@ func TestSettings(t *testing.T) {
 		t.Fatalf("got %+v, %v", s, err)
 	}
 	for body, want := range map[string]Settings{
-		`{"size":9000,"volume":-5}`: {Size: 200, Volume: 0, Cooldown: 60},
-		`{"volume":10}`:             {Size: 100, Volume: 10, Cooldown: 60},
+		`{"size":9000,"volume":-5}`: {Size: 200, Height: 28, Volume: 0, Cooldown: 60},
+		`{"volume":10}`:             {Size: 100, Height: 28, Volume: 10, Cooldown: 60},
 		`{"size":"big"}`:            Default,
 		`nonsense`:                  Default,
 	} {

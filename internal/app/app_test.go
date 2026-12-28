@@ -16,7 +16,7 @@ type screen []string
 func (s *screen) Arrive(t title.Title) { *s = append(*s, "arrive "+t.Name+" / "+t.Context()) }
 func (s *screen) Replay(t title.Title) { *s = append(*s, "replay "+t.Name) }
 func (s *screen) Hide()                { *s = append(*s, "hide") }
-func (s *screen) Interrupt() {
+func (s *screen) Interrupt(string) {
 	if n := len(*s); n == 0 || (*s)[n-1] != "interrupt" {
 		*s = append(*s, "interrupt")
 	}

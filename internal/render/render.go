@@ -49,12 +49,18 @@ type Scene struct {
 	drawn         bool
 }
 
-// New lays out a title. size scales the text, with 1 as normal. A whole scene
-// covers the game window exactly, rather than only the part it draws on.
-func New(game image.Point, t title.Title, size float64, whole bool) *Scene {
+// Style is how the player wants titles.
+type Style struct {
+	Size   float64 // of the text, with 1 as normal
+	Height float64 // of the text above the bottom, as a part of the window's
+}
+
+// New lays out a title. A whole scene covers the game window exactly, rather
+// than only the part it draws on.
+func New(game image.Point, t title.Title, style Style, whole bool) *Scene {
 	w, h := float64(game.X), float64(game.Y)
-	unit := max(min(w*.0235, h*.042)*size, 8)
-	left, up := int(w*.055), int(h*.1) // of the text, from the corner
+	unit := max(min(w*.0235, h*.042)*style.Size, 8)
+	left, up := int(w*.055), int(h*style.Height) // of the text, from the corner
 	width := int(w*.92) - left
 	s := &Scene{
 		context: layout(regular, t.Context(), unit*.41, .17, 1.4, width),
@@ -65,16 +71,21 @@ func New(game image.Point, t title.Title, size float64, whole bool) *Scene {
 		gap = int(unit * .41 * .55)
 	}
 	right := left + max(s.name.width(), s.context.width())
-	top := up + s.context.height + gap + s.name.height
+	block := s.context.height + gap + s.name.height
 
-	// The shade reaches past the text by enough to be dark behind all of it.
-	rx, ry := min(float64(right)/.62, w*.92), min(float64(top)/.42, h*.75)
-	s.Bounds = image.Rect(0, game.Y-min(max(int(ry), top)+s.name.pad, game.Y), min(max(int(rx), right)+s.name.pad, game.X), game.Y)
+	// The shade is centered on the text at the left edge of the window. It
+	// reaches past the text by enough to be dark behind all of it, and no
+	// further, because the game's own displays are close by.
+	rx, ry := min(float64(right)/.62, w*.92), float64(block)*1.5
+	middle := game.Y - up - block/2
+	reach := max(int(ry), block/2+s.name.pad)
+	s.Bounds = image.Rect(0, middle-reach, max(int(rx), right+s.name.pad), middle+reach).Intersect(image.Rectangle{Max: game})
 	if whole {
 		s.Bounds = image.Rectangle{Max: game}
 	}
-	s.shade = shadeMask(s.Bounds.Dx(), s.Bounds.Dy(), rx, ry)
-	s.context.at = image.Pt(left, s.Bounds.Dy()-up-s.context.height)
+	s.shade = shadeMask(s.Bounds.Dx(), s.Bounds.Dy(), middle-s.Bounds.Min.Y, rx, ry)
+	bottom := game.Y - up - s.Bounds.Min.Y
+	s.context.at = image.Pt(left, bottom-s.context.height)
 	s.name.at = image.Pt(left, s.context.at.Y-gap-s.name.height)
 	return s
 }
@@ -110,13 +121,13 @@ func (s *Scene) Draw(pix []byte, l title.Look) bool {
 	return true
 }
 
-// shadeMask darkens the lower left corner, in an ellipse with the given
-// radii, just enough to read white text over snow.
-func shadeMask(w, h int, rx, ry float64) []uint8 {
+// shadeMask darkens half an ellipse with the given radii, from the left edge at
+// the given height, just enough to read white text over snow.
+func shadeMask(w, h, middle int, rx, ry float64) []uint8 {
 	stops := [...][2]float64{{0, .82}, {.35, .7}, {.6, .4}, {.82, .13}, {1, 0}}
 	m := make([]uint8, w*h)
 	for y := range h {
-		dy := (float64(h-y) - .5) / ry
+		dy := (float64(y-middle) + .5) / ry
 		for x := range w {
 			dx := (float64(x) + .5) / rx
 			d := math.Sqrt(dx*dx + dy*dy)
