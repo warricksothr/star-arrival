@@ -1,23 +1,22 @@
 const { app, BrowserWindow, Menu, Tray, ipcMain, safeStorage, shell } = require('electron')
 const path = require('node:path')
 const { preferences } = require('./preferences.cjs')
-const { titleWidth } = require('./title-options.cjs')
+const { titleSize } = require('./title-options.cjs')
 const { subscribe, validPassphrase } = require('./stream.cjs')
 const { PassphraseCache } = require('./passphrase.cjs')
-const { ArrivalDetector } = require('./titles.cjs')
-const { QuantumZoom } = require('./quantum-zoom.cjs')
+const { ArrivalDetector, pathTo } = require('./titles.cjs')
 const { createOverlay } = require('./overlay.cjs')
 const { watchReplayKey } = require('./replay-key.cjs')
 
-const product = 'Star Big Title'
-const issuesUrl = 'https://github.com/GrakePch/star-big-title/issues'
+const product = 'StarArrival'
+const projectUrl = 'https://github.com/warricksothr/star-arrival'
 app.setName(product)
 if (!app.isPackaged && !app.commandLine.hasSwitch('user-data-dir')) {
   app.setPath('userData', path.join(app.getPath('appData'),product))
 }
 const icon = path.join(__dirname,'settings','app.ico')
 let win, tray, overlay, prefs, cache, quitting = false
-let unsubscribe, stopKey, detector, zoom, lastPlace, generation = 0
+let unsubscribe, stopKey, detector, lastPath, generation = 0
 let phase = 'idle', error = '', trayLabel
 
 function show() {
@@ -56,7 +55,7 @@ function refresh() {
 
 function clearFlight() {
   stopKey?.()
-  stopKey = lastPlace = detector = zoom = null
+  stopKey = lastPath = detector = null
   overlay?.hide()
 }
 
@@ -76,7 +75,7 @@ function blockAutomaticTitle(sample) {
 }
 
 function repeat() {
-  if (lastPlace) overlay.replay(lastPlace, prefs.value.mode)
+  if (lastPath) overlay.replay(lastPath, prefs.value.mode)
 }
 
 async function connect(input) {
@@ -103,7 +102,6 @@ async function connect(input) {
     onFrame(sample, first) {
       if (first) {
         detector = new ArrivalDetector(prefs.value.cooldownSeconds)
-        zoom = new QuantumZoom(overlay)
         stopKey = watchReplayKey(repeat)
         phase = 'connected'
         if (!authenticated && !reuse) {
@@ -119,11 +117,11 @@ async function connect(input) {
       const previewing = overlay.previewing
       const place = detector.next(sample, now, !previewing)
       // Menus and loading screens can temporarily omit the location.
-      lastPlace = detector.replayPlace(sample.hierarchy) ?? lastPlace
+      const latest = detector.replayPlace(sample.hierarchy)
+      if (latest) lastPath = pathTo(sample.hierarchy,latest)
       if (previewing) return
-      if (zoom.update(sample,place,detector,prefs.value,now)) return
       if (blockAutomaticTitle(sample)) overlay.hideAutomatic()
-      else if (place) overlay.show(place, prefs.value.mode)
+      else if (place) overlay.show(pathTo(sample.hierarchy,place), prefs.value.mode)
     },
   })
 }
@@ -141,7 +139,7 @@ function create() {
       nodeIntegration:false, contextIsolation:true, devTools:false, partition:'settings' },
   })
   win.webContents.setWindowOpenHandler(({url}) => {
-    if (url === issuesUrl) shell.openExternal(issuesUrl).catch(error => console.error('Unable to open GitHub Issues',error))
+    if (url === projectUrl) shell.openExternal(projectUrl).catch(error => console.error('Unable to open GitHub',error))
     return { action:'deny' }
   })
   win.webContents.on('will-navigate', e => e.preventDefault())
@@ -156,7 +154,7 @@ function create() {
   tray.on('click',show)
   tray.on('double-click',show)
   overlay = createOverlay()
-  overlay.setTitleWidth(prefs.value.titleWidth)
+  overlay.setTitleSize(prefs.value.titleSize)
   function applySound(volume = prefs.value.volume) {
     overlay.setVolume(prefs.value.sound ? volume / 100 : 0)
   }
@@ -173,14 +171,12 @@ function create() {
   handle('obs-preview',enabled => {
     if (typeof enabled !== 'boolean') return
     overlay.setPreview(enabled,prefs.value.mode,win.getBounds())
-    // Preview tracks arrivals without passing them to the zoom controller.
-    if (enabled && zoom) zoom = new QuantumZoom(overlay)
-    if (!enabled) overlay.setTitleWidth(prefs.value.titleWidth)
+    if (!enabled) overlay.setTitleSize(prefs.value.titleSize)
     refresh()
   })
-  handle('adjust-title-width',width => {
-    if (overlay.previewing && Number.isInteger(width) && width >= titleWidth.min && width <= titleWidth.max) {
-      overlay.setTitleWidth(width)
+  handle('adjust-title-size',size => {
+    if (overlay.previewing && Number.isInteger(size) && size >= titleSize.min && size <= titleSize.max) {
+      overlay.setTitleSize(size)
     }
   })
   handle('adjust-volume',volume => {
@@ -190,9 +186,8 @@ function create() {
     if (!prefs.set(key,value)) error = 'settings'
     else if (error === 'settings') error = ''
     if (key === 'sound' || key === 'volume') applySound()
-    if (key === 'titleWidth') overlay.setTitleWidth(prefs.value.titleWidth)
+    if (key === 'titleSize') overlay.setTitleSize(prefs.value.titleSize)
     if (key === 'mode' && overlay.previewing) overlay.setPreview(true,prefs.value.mode)
-    if (key === 'quantumZoom' && !prefs.value.quantumZoom) zoom?.cancel()
     if (key === 'cooldownSeconds' && detector) detector.cooldownSeconds = prefs.value.cooldownSeconds
     refresh()
   })
@@ -218,7 +213,7 @@ else {
     tray?.destroy()
   })
   app.whenReady().then(() => {
-    app.setAppUserModelId('StarBigTitle.Desktop')
+    app.setAppUserModelId('StarArrival.Desktop')
     create()
   })
 }

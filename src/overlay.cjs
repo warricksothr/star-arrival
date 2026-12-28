@@ -2,7 +2,9 @@ const path = require('node:path')
 const { BrowserWindow, screen, ipcMain } = require('electron')
 const { gameRect, visibleGameRect } = require('./game-window.cjs')
 const { titleText } = require('./titles.cjs')
-const { RAMP_MS, FADE_MS } = require('./quantum-zoom.cjs')
+const HOLD_MS = 4500
+// Outermost first, like the telemetry hierarchy.
+const samplePath = ['StantonSolarSystem','Stanton4','Stanton4_NewBabbage'].map(id => ({ id }))
 const idleSize = { width:64, height:64 }
 const defaultPreviewSize = { width:1280, height:720 }
 
@@ -18,7 +20,7 @@ function fallbackPreviewBounds(referenceBounds) {
 
 function createOverlay() {
   const window = new BrowserWindow({
-    show:false, ...idleSize, title:'Star Big Title - Overlay',
+    show:false, ...idleSize, title:'StarArrival - Overlay',
     transparent:true, frame:false, backgroundColor:'#00000000',
     focusable:false, skipTaskbar:true, hasShadow:false, resizable:false, movable:false,
     fullscreenable:false, minimizable:false, maximizable:false,
@@ -30,7 +32,7 @@ function createOverlay() {
   window.setAlwaysOnTop(true, 'screen-saver')
   window.webContents.setWindowOpenHandler(() => ({ action:'deny' }))
   window.webContents.on('will-navigate', event => event.preventDefault())
-  let id = 0, checking, timeout, live = false, replaying = false, zooming = false
+  let id = 0, checking, timeout, live = false, replaying = false
   let previewMode, pending, lastGameBounds
   // Keep the capture surface mapped at game size between titles. Resizing it
   // on every trigger can leave Windows Graphics Capture on the idle frame.
@@ -41,16 +43,15 @@ function createOverlay() {
   })
   const idleChecking = setInterval(syncIdleBounds, 500)
 
-  function clear(finishSound = false) {
+  function clear(fade = false) {
     if (!live && !timeout && !pending && !previewMode) return
     ++id
     clearInterval(checking)
     clearTimeout(timeout)
     live = false
     replaying = false
-    zooming = false
     timeout = pending = null
-    if (!window.isDestroyed()) window.webContents.send('clear-title',finishSound)
+    if (!window.isDestroyed()) window.webContents.send('clear-title',fade)
   }
 
   function resize(target) {
@@ -79,25 +80,18 @@ function createOverlay() {
     if (window.isDestroyed() || event.sender !== window.webContents || !pending || pending !== token) return
     pending = null
     if (previewMode || !follow()) return
-    if (!zooming) checking = setInterval(follow, 100)
     clearTimeout(timeout)
-    timeout = setTimeout(() => clear(true), 3000)
+    timeout = setTimeout(() => clear(true), HOLD_MS)
   }
   ipcMain.on('title-ready', ready)
 
-  function show(place, mode, zoomMs) {
+  function show(path, mode) {
     if (previewMode) return false
     clear()
-    if (mode === 'off') return false
     live = true
     if (!follow()) return false
-    if (zoomMs !== undefined) {
-      zooming = true
-      checking = setInterval(follow, 100)
-      // A frozen game can outlast the ramp. The stream watchdog clears
-      // the overlay on disconnect, and ready() starts the hold timer.
-    }
-    sendTitle({ ...titleText(place, mode), zoomMs, zoomDurationMs:RAMP_MS, zoomFadeMs:FADE_MS })
+    checking = setInterval(follow, 100)
+    sendTitle(titleText(path, mode))
     return true
   }
 
@@ -125,8 +119,7 @@ function createOverlay() {
       if (!fitGame(visibleGameRect())) resize(fallbackPreviewBounds(referenceBounds))
     }
     previewMode = mode
-    sendTitle({ title:mode === 'zh' ? '地点标题' : 'LOCATION TITLE',
-      subtitle:mode === 'both' ? '地点标题' : '', silent:true })
+    sendTitle({ ...titleText(samplePath,mode), still:true })
   }
 
   function hide() {
@@ -146,14 +139,9 @@ function createOverlay() {
   }
   return { show, hide, destroy, setPreview,
     get previewing() { return !!previewMode },
-    startZoom(place, mode, ms) { return !replaying && show(place,mode,ms) },
-    syncZoom(ms) {
-      if (zooming && pending) window.webContents.send('zoom-time',pending,ms)
-      return zooming
-    },
-    replay(place, mode) { replaying = show(place, mode) },
+    replay(path, mode) { replaying = show(path, mode) },
     hideAutomatic() { if (!replaying) hide() },
-    setTitleWidth: percent => send('title-width',percent),
+    setTitleSize: percent => send('title-size',percent),
     setVolume: volume => send('sound-volume',volume),
     previewSound: () => send('preview-sound'),
   }

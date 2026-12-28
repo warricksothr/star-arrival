@@ -43,7 +43,6 @@ h2 { font-size:17px; font-weight:550; line-height:24px }
 svg { width:22px;height:22px;fill:currentColor;flex:none }
 h2 svg { color:var(--md-sys-color-primary) }
 #forget { margin:-8px -9px -8px 0 }
-.zoom { margin:-8px 0; font-weight:500 }
 .controls { margin:14px 0 8px; gap:14px }
 #secret { flex:1; min-width:0 }
 #action { min-width:110px }
@@ -51,19 +50,13 @@ h2 svg { color:var(--md-sys-color-primary) }
 #hint,footer { font-size:13px; color:#afbecf; line-height:20px }
 #hint.warning { color:var(--md-sys-color-error) }
 #mode { margin:11px 0 }
-#sample {
-  background:center/cover no-repeat url('crusader.webp');
-  border-radius:13px; display:grid; place-items:center; container-type:inline-size;
-  text-align:center; min-height:clamp(106px,100vh - 728px,200px); padding-block:8px;
-  color:white; line-height:1.08 }
-#sample::before,#sample > div { grid-area:1/1 }
-#sample::before { content:''; height:var(--preview-max-height,0px) }
-#sample > div { font-size:calc(var(--preview-width,85) * var(--preview-font-unit,1cqw));
-  font-optical-sizing:none; white-space:nowrap }
-#primary { display:block; width:max-content; margin-inline:auto; font-weight:700;
-  letter-spacing:-.044em; font-variation-settings:'GRAD' 170 }
-#secondary { font-size:.21em; letter-spacing:.19em; padding-left:.19em; font-weight:700; margin-top:.45em }
-#secondary:empty { display:none }
+#sample { height:clamp(106px,100vh - 700px,200px); padding:0 5.5% 14px; border-radius:13px; overflow:hidden;
+  display:flex; align-items:flex-end; container-type:inline-size; color:#f4f6f3; white-space:nowrap;
+  font-family:Jura,'Microsoft YaHei UI',sans-serif;
+  background:radial-gradient(farthest-side at 0 100%,#0a1115,#0a1115 25%,transparent),linear-gradient(#5d7b8a,#b9c8cb 70%,#e6eaea) }
+/* Drawn larger than on screen, so the slider's effect is easy to see. */
+#primary { font-size:calc(5.6cqw * var(--size,1)); font-weight:300; line-height:1.15; letter-spacing:.2em }
+#secondary { font-size:calc(2.4cqw * var(--size,1)); font-weight:400; line-height:1.4; letter-spacing:.17em; margin-top:.4em }
 .adjustments { display:grid; grid-template-columns:max-content 1fr 5ch max-content;
   align-items:center; column-gap:12px; margin:8px 0 -6px }
 .adjustments label { font-weight:500 }

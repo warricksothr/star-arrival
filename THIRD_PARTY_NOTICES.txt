@@ -1,34 +1,20 @@
-Star Big Title
+StarArrival
 许可范围与第三方声明 / License scope and third-party notices
 
-Star Big Title 是独立的非官方工具，未获 RSI 或 Cloud Imperium Games 背书或支持。
-Star Big Title is an independent, unofficial tool. Neither RSI nor Cloud
+StarArrival 是独立的非官方工具，未获 RSI 或 Cloud Imperium Games 背书或支持。
+StarArrival is an independent, unofficial tool. Neither RSI nor Cloud
 Imperium Games endorses or supports it.
-问题反馈 / Feedback  https://github.com/GrakePch/star-big-title/issues
+https://github.com/warricksothr/star-arrival
 
-1. 项目原创内容 / Original work
+1. 项目代码 / Project code
 
-根目录 LICENSE 中的 MIT 许可适用于项目原创代码和原创合成音效
-src/arrival.wav。第三方材料各自适用下列条款。再分发时请保留相应许可与声明。
+StarArrival is a modified version of Star Big Title, Copyright (c) 2026
+GrakePCH, used under the MIT license in LICENSE. The changes are offered under
+the same license. Third-party materials retain their own terms. Keep the
+applicable licenses and notices with copies.
+https://github.com/GrakePch/star-big-title
 
-The MIT license in LICENSE covers the project's original code and the
-original synthesized sound in src/arrival.wav. Third-party materials retain
-their own terms. Keep the applicable licenses and notices with copies.
-
-2. 十字军预览图 / Crusader preview
-
-项目作者在游戏内拍摄了 src/settings/crusader.webp 的原图，并做了调色、
-缩放和压缩。作者对截图及这些处理有权授权的部分采用 MIT 许可。
-游戏画面中的美术、标志和商标仍归各自权利人所有。
-
-The project author captured the screenshot in Star Citizen, adjusted its
-colors, resized it and compressed it as src/settings/crusader.webp. The MIT
-license covers only the rights the author can grant in the capture and edits.
-It grants no rights in the underlying game artwork, logos or trademarks.
-The SDK license does not grant permission for this screenshot. See section 3
-of sdk/LICENSE for RSI's written permission requirements.
-
-3. 地名与社区翻译 / Location data and community translations
+2. 地名与社区翻译 / Location data and community translations
 
 src/data/locations.json 中的游戏地点标识、原文和中文译文不纳入 MIT 许可。
 中文译文来自星际公民汉化组的 TheWanderingCitizen/SCCL 仓库，经 42KIT
@@ -60,7 +46,7 @@ https://sczh.42kit.com/full/global.ini
 https://sczh.42kit.com/orginal/global.ini
 https://creativecommons.org/licenses/by-nc-sa/4.0/
 
-4. Star Citizen SDK
+3. Star Citizen SDK
 
 sdk/sc/game/telemetry/v1/ 下的协议文件原样保留，适用 sdk/LICENSE 和
 sdk/NOTICE。使用 SDK 的集成工具及其功能须免费提供，商业使用须事先取得
@@ -73,11 +59,15 @@ receive rights in the SDK directly from RSI. Keep the integration and its
 features free. Commercial use requires RSI's prior written agreement.
 https://github.com/cig-oss/starcitizen-sdk
 
-5. 字体、图标与界面 / Fonts, icons and interface
+4. 字体、图标与界面 / Fonts, icons and interface
 
 Google Sans (Google Sans Project Authors, @fontsource-variable/google-sans)
     SIL Open Font License 1.1. System fallback fonts are not bundled.
     https://github.com/googlefonts/googlesans
+
+Jura (The Jura Project Authors, @fontsource/jura)
+    SIL Open Font License 1.1.
+    https://github.com/ossobuffo/jura
 
 Material Design Icons by Pictogrammers (@mdi/js)
     Apache License 2.0. Star Shooting is placed on a custom blue background
@@ -91,7 +81,7 @@ Material Web (@material/web)    Apache License 2.0
 Lit (lit, lit-html, lit-element, @lit/reactive-element)    BSD-3-Clause
 TypeScript helpers (tslib)    0BSD
 
-6. 运行时与依赖 / Runtime and dependencies
+5. 运行时与依赖 / Runtime and dependencies
 
 Electron    MIT. See LICENSE.electron.txt in the Windows distribution.
 Chromium    See LICENSES.chromium.html for its component-specific terms.

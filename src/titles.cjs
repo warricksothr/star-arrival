@@ -5,16 +5,27 @@ const EXIT_TIMEOUT_MS = 30000
 const EXIT_SPEED = 500
 const clean = value => (value || '').trim().replace(/\s+/g, ' ')
 const isSystem = id => /SolarSystem$/i.test(id)
+const isStar = id => /Star$/i.test(id)
 const isGateway = place => /^RR_JP_/i.test(place.id) || /\bGateway$/i.test(clean(place.display_name))
 
-function titleText(place, language = 'both') {
+function placeName(place, language) {
   const entry = Object.hasOwn(locations, place.id) ? locations[place.id] : null
-  const primary = entry ? (language === 'zh' ? entry.zh : entry.en) : place.display_name
-  return {
-    title: clean(primary).toUpperCase(),
-    subtitle: entry && language === 'both' ? clean(entry.zh) : '',
-    key: entry?.key ?? null,
-  }
+  return clean(entry ? (language === 'zh' ? entry.zh : entry.en) : place.display_name)
+}
+
+// The path from the system down to this place, outermost first.
+function pathTo(hierarchy, place) {
+  const end = hierarchy.findIndex(p => p.id === place.id)
+  return end < 0 ? [place] : hierarchy.slice(0,end + 1)
+}
+
+// The most specific place is the title. Everything around it follows, nearest
+// first. The star only repeats the system's name.
+function titleText(path, language = 'en') {
+  const title = placeName(path.at(-1),language)
+  const context = path.slice(0,-1).reverse().filter(p => !isStar(p.id)).map(p => placeName(p,language))
+    .filter(Boolean).filter((name,i,names) => name !== (i ? names[i-1] : title))
+  return { title, context }
 }
 
 class ArrivalDetector {
@@ -36,7 +47,7 @@ class ArrivalDetector {
   atExit(path) {
     if (!this.exit || this.exit.system.id !== path[0].id) return false
     const leaf = path.at(-1)
-    return path.length === 1 || /Star$/i.test(leaf.id) ||
+    return path.length === 1 || isStar(leaf.id) ||
       (isGateway(leaf) && (!this.exit.gateway || this.exit.gateway === leaf.id))
   }
 
@@ -127,4 +138,4 @@ class ArrivalDetector {
   }
 }
 
-module.exports = { ArrivalDetector, titleText }
+module.exports = { ArrivalDetector, titleText, pathTo }

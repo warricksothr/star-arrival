@@ -3,13 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'">
-  <title>Star Big Title</title>
+  <title>StarArrival</title>
   <link rel="stylesheet" href="../../node_modules/@fontsource-variable/google-sans/full.css">
+  <link rel="stylesheet" href="../../node_modules/@fontsource/jura/latin-300.css">
+  <link rel="stylesheet" href="../../node_modules/@fontsource/jura/latin-400.css">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="bundle.js"></script>
 </head>
 <body>
-  <header><img src="mark.svg" alt="" width="26" height="26">Star Big Title</header>
+  <header><img src="mark.svg" alt="" width="26" height="26">StarArrival</header>
   <main hidden>
     <div class="row head"><h1 data-text="settings"></h1><span id="status" role="status"></span></div>
     <section>
@@ -36,24 +38,19 @@
     <section>
       <div class="row">
         <h2><svg data-icon="title"></svg><span data-text="titleLang"></span></h2>
-        <div class="row zoom">
-          <label for="quantumZoom" data-text="quantumZoom"></label>
-          <md-switch id="quantumZoom"></md-switch>
-        </div>
       </div>
       <md-outlined-segmented-button-set id="mode">
         <md-outlined-segmented-button data-value="en"></md-outlined-segmented-button>
         <md-outlined-segmented-button data-value="zh"></md-outlined-segmented-button>
-        <md-outlined-segmented-button data-value="both"></md-outlined-segmented-button>
       </md-outlined-segmented-button-set>
       <div id="sample" aria-live="polite">
-        <div><strong id="primary"></strong><div id="secondary" lang="zh-CN"></div></div>
+        <div><div id="primary"></div><div id="secondary"></div></div>
       </div>
       <div class="adjustments">
-        <label for="titleWidth" data-text="titleWidth"></label>
-        <md-slider id="titleWidth"></md-slider>
-        <output for="titleWidth" id="titleWidthValue"></output>
-        <md-icon-button id="titleWidthReset"><svg data-icon="reset"></svg></md-icon-button>
+        <label for="titleSize" data-text="titleSize"></label>
+        <md-slider id="titleSize"></md-slider>
+        <output for="titleSize" id="titleSizeValue"></output>
+        <md-icon-button id="titleSizeReset"><svg data-icon="reset"></svg></md-icon-button>
         <label for="cooldownSeconds" data-text="cooldownSeconds"></label>
         <md-slider id="cooldownSeconds"></md-slider>
         <output for="cooldownSeconds" id="cooldownSecondsValue"></output>
@@ -77,11 +74,11 @@
     <footer class="row"><span data-text="tray"></span><md-text-button id="about" data-text="about"></md-text-button></footer>
   </main>
   <md-dialog id="info">
-    <div slot="headline">Star Big Title <small id="version"></small></div>
+    <div slot="headline">StarArrival <small id="version"></small></div>
     <div slot="content">
       <p data-text="help"></p><p data-text="privacy"></p><p data-text="credits"></p>
       <p data-text="scope"></p>
-      <md-text-button href="https://github.com/GrakePch/star-big-title/issues" target="_blank" data-text="issues"></md-text-button>
+      <md-text-button href="https://github.com/warricksothr/star-arrival" target="_blank" data-text="project"></md-text-button>
       <md-text-button id="licenses" data-text="licenses"></md-text-button>
       <pre hidden id="notice"></pre>
     </div>

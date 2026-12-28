@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('settings', {
   change: (key, value) => ipcRenderer.invoke('preference',key,value),
   previewSound: () => ipcRenderer.invoke('preview-sound'),
   setObsPreview: enabled => ipcRenderer.invoke('obs-preview',enabled),
-  adjustTitleWidth: width => ipcRenderer.invoke('adjust-title-width',width),
+  adjustTitleSize: size => ipcRenderer.invoke('adjust-title-size',size),
   adjustVolume: volume => ipcRenderer.invoke('adjust-volume',volume),
   connect: secret => ipcRenderer.invoke('connect',secret),
   disconnect: () => ipcRenderer.invoke('disconnect'),

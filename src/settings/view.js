@@ -7,7 +7,7 @@ import '@material/web/labs/segmentedbuttonset/outlined-segmented-button-set.js'
 import '@material/web/dialog/dialog.js'
 import '@material/web/switch/switch.js'
 import '@material/web/slider/slider.js'
-import { Stanton2 as crusader } from '../data/locations.json'
+import { StantonSolarSystem as system, Stanton4 as planet, Stanton4_NewBabbage as city } from '../data/locations.json'
 import titleOptions from '../title-options.cjs'
 import { mdiGamepadVariantOutline, mdiKeyOutline, mdiEyeOutline, mdiEyeOffOutline, mdiVideoOutline,
   mdiFormatTitle, mdiRestore, mdiTranslate, mdiVolumeHigh, mdiPlayCircleOutline } from '@mdi/js'
@@ -28,11 +28,10 @@ for (const svg of document.querySelectorAll('svg[data-icon]')) {
 const strings = {
   en:{
     settings:'Settings', connection:'Game connection', titleLang:'Location titles', uiLang:'App language',
-    modes:['English','Chinese','English + Chinese'], preview:'Title preview',
-    titleWidth:'Max title width', cooldownSeconds:'Same-location cooldown', seconds:' s', reset:'Reset',
-    quantumZoom:'Zoom on quantum exit',
+    modes:['English','Chinese'], preview:'Title preview',
+    titleSize:'Title size', cooldownSeconds:'Same-location cooldown', seconds:' s', reset:'Reset',
     obsPreview:'Recording Capture Test',
-    sound:'Title sound', volume:'Volume', previewSound:'Preview sound',
+    sound:'Typing sound', volume:'Volume', previewSound:'Preview sound',
     tray:'Closing this window keeps the app in the system tray.', about:'About',
     idle:'Disconnected', connecting:'Connecting', waiting:'Waiting for game', connected:'Connected',
     label:'Game Telemetry Passphrase', saved:'Saved passphrase', reuse:'Leave blank to reuse',
@@ -52,17 +51,16 @@ const strings = {
     settingsError:'Could not save this setting. Check folder permissions.',
     help:'In Star Citizen, open Options → Comms, FOIP, VR & Head Tracking. Set Local Services Access to Local Only and Game Telemetry to Yes. Click Game Telemetry Passphrase and paste it here. Titles appear when the game is in the foreground. Use windowed or borderless mode.',
     privacy:'The app reads local game telemetry to show titles. It keeps no flight history and uploads no data. After a successful connection, your passphrase is encrypted on this PC for automatic reconnection. Choose “Forget passphrase” to remove it. All settings stay on this PC.',
-    credits:'Independent, unofficial tool. Neither endorsed nor supported by RSI or Cloud Imperium Games. Chinese location names come from TheWanderingCitizen/SCCL via 42KIT. Locations without a matching translation use the in-game name.',
+    credits:'Independent, unofficial tool, based on Star Big Title by GrakePCH. Neither endorsed nor supported by RSI or Cloud Imperium Games. Chinese location names come from TheWanderingCitizen/SCCL via 42KIT. Locations without a matching translation use the in-game name.',
     scope:'Original code and sound are MIT licensed. Community Chinese translations use CC BY-NC-SA 4.0. The SDK, game content and other third-party materials have separate terms.',
-    issues:'Report an issue on GitHub', licenses:'Licenses and notices', done:'Done',
+    project:'View on GitHub', licenses:'Licenses and notices', done:'Done',
   },
   zh:{
     settings:'设置', connection:'游戏连接', titleLang:'地点标题', uiLang:'界面语言',
-    modes:['英文','中文','英文 + 中文副标题'], preview:'标题预览',
-    titleWidth:'标题最大宽度', cooldownSeconds:'同一地点冷却时间', seconds:' 秒', reset:'恢复默认',
-    quantumZoom:'量子退出同步缩放',
+    modes:['英文','中文'], preview:'标题预览',
+    titleSize:'标题大小', cooldownSeconds:'同一地点冷却时间', seconds:' 秒', reset:'恢复默认',
     obsPreview:'录制捕捉测试',
-    sound:'标题音效', volume:'音量', previewSound:'试听音效',
+    sound:'打字音效', volume:'音量', previewSound:'试听音效',
     tray:'关闭窗口后，应用将在系统托盘中继续运行。', about:'关于',
     idle:'未连接', connecting:'连接中', waiting:'等待游戏', connected:'已连接',
     label:'游戏遥测口令', saved:'已保存口令', reuse:'留空使用已保存的口令',
@@ -82,35 +80,23 @@ const strings = {
     settingsError:'无法保存设置，请检查文件夹权限。',
     help:'打开游戏设置 → Comms, FOIP, VR & Head Tracking，将 Local Services Access 设为 Local Only，Game Telemetry 设为 Yes。点击 Game Telemetry Passphrase 后在此粘贴。游戏处于前台时才会显示标题，建议使用窗口或无边框模式。',
     privacy:'应用只在本机读取游戏遥测，用于显示地点标题。不保存飞行记录，不上传数据。连接成功后，口令会加密保存在本机，下次启动自动重连。可通过“清除口令”删除。所有设置均保留在本机。',
-    credits:'独立非官方工具，未获 RSI 或 Cloud Imperium Games 背书或支持。中文地名来自星际公民汉化组的 TheWanderingCitizen/SCCL 仓库，经 42KIT 获取。未匹配时显示游戏原名。',
+    credits:'独立非官方工具，基于 GrakePCH 的 Star Big Title 开发，未获 RSI 或 Cloud Imperium Games 背书或支持。中文地名来自星际公民汉化组的 TheWanderingCitizen/SCCL 仓库，经 42KIT 获取。未匹配时显示游戏原名。',
     scope:'原创代码和音效采用 MIT 许可。社区中文译文采用 CC BY-NC-SA 4.0 许可。SDK、游戏内容及其他第三方材料适用各自条款。',
-    issues:'在 GitHub 上反馈', licenses:'许可与声明', done:'完成',
+    project:'在 GitHub 上查看', licenses:'许可与声明', done:'完成',
   },
 }
 const $ = id => document.getElementById(id)
 const api = window.settings
 let current
-function measureTitlePreview() {
-  const sample = $('sample')
-  const text = sample.firstElementChild
-  text.style.fontSize = '100px'
-  const width = $('primary').getBoundingClientRect().width
-  const height = text.getBoundingClientRect().height
-  text.style.fontSize = ''
-  if (!width) return
-  sample.style.setProperty('--preview-font-unit',`${100 / width}cqw`)
-  // Reserve room at the largest width so the sliders stay put during a drag.
-  sample.style.setProperty('--preview-max-height',`${height / width * titleOptions.titleWidth.max}cqw`)
-}
 function updateAdjustment(key,t) {
   const slider = $(key)
-  const unit = key === 'titleWidth' ? '%' : t.seconds
+  const unit = key === 'titleSize' ? '%' : t.seconds
   const initial = titleOptions[key].default
   $(key+'Value').value = slider.ariaValueText = slider.value + unit
   const reset = $(key+'Reset')
   reset.disabled = slider.value === initial
   reset.ariaLabel = reset.title = t.reset + ' · ' + t[key] + ' (' + initial + unit + ')'
-  if (key === 'titleWidth') $('sample').style.setProperty('--preview-width',slider.value)
+  if (key === 'titleSize') $('sample').style.setProperty('--size',slider.value / 100)
 }
 for (const [key,option] of Object.entries(titleOptions)) {
   const slider = $(key)
@@ -119,7 +105,7 @@ for (const [key,option] of Object.entries(titleOptions)) {
   slider.step = option.step
   slider.addEventListener('input',() => {
     updateAdjustment(key,strings[current.ui])
-    if (key === 'titleWidth' && current.obsPreview) api.adjustTitleWidth(slider.value)
+    if (key === 'titleSize' && current.obsPreview) api.adjustTitleSize(slider.value)
   })
   slider.addEventListener('change',() => api.change(key,slider.value))
   $(key+'Reset').onclick = () => api.change(key,option.default)
@@ -166,7 +152,7 @@ function render(state) {
     if (previous?.[key] !== state[key] || error === 'settings') $(key).value = state[key]
     updateAdjustment(key,t)
   }
-  for (const key of ['sound','quantumZoom','obsPreview']) {
+  for (const key of ['sound','obsPreview']) {
     $(key).ariaLabel = t[key]
     $(key).selected = state[key]
   }
@@ -177,15 +163,12 @@ function render(state) {
   updateLevel()
   document.querySelector('main').hidden = false
   if (previous?.mode !== mode) {
-    $('primary').textContent = mode === 'zh' ? crusader.zh : crusader.en.toUpperCase()
-    $('secondary').textContent = mode === 'both' ? crusader.zh : ''
-    measureTitlePreview()
-    document.fonts.ready.then(measureTitlePreview)
+    const name = place => mode === 'zh' ? place.zh : place.en
+    $('primary').textContent = name(city)
+    $('secondary').textContent = [planet,system].map(name).join(', ')
   }
 }
-for (const key of ['sound','quantumZoom']) {
-  $(key).addEventListener('change', () => api.change(key,$(key).selected))
-}
+$('sound').addEventListener('change', () => api.change('sound',$('sound').selected))
 // Let an active preview follow the drag, then persist once on commit.
 $('volume').addEventListener('input',() => {
   updateLevel()

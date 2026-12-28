@@ -1,106 +1,140 @@
+// Pacing of the typed title, in milliseconds.
+const TITLE_KEY_MS = 95
+const CONTEXT_KEY_MS = 60
+const LEVEL_PAUSE_MS = 700
+const FADE_MS = 1300
+
+const body = document.body
 const container = document.querySelector('#titles')
 const title = document.querySelector('#title')
-const subtitle = document.querySelector('#subtitle')
-const arrival = document.querySelector('#arrival')
-let active
-const originalWidth = 85
-let titleWidth = originalWidth
+const context = document.querySelector('#context')
+let active, hiding
+// Loaded once: asking again for every title can stall in a window with nothing to draw.
+const fonts = Promise.all(['300 40px Jura','400 20px Jura'].map(font => document.fonts.load(font)))
 
-// One preloaded voice for both settings preview and location changes.
-arrival.volume = 0
-window.titles.onVolume(volume => {
-  arrival.volume = volume
-  if (!volume) arrival.pause()
-})
-function playSound() {
-  if (!arrival.volume) return
-  arrival.currentTime = 0
-  arrival.play().catch(error => {
-    if (error.name !== 'AbortError') console.warn('Unable to play arrival sound', error.name)
-  })
-}
-window.titles.onPreview(playSound)
+const wait = ms => new Promise(resolve => setTimeout(resolve,ms))
 
-const initialZoomScale = .01523
-window.titles.onZoomTime((id,ms) => {
-  if (active?.id !== id || !active.zoomMs) return
-  active.updated = performance.now()
-  active.zoomMs = ms
-})
-function animate(value) {
-  if (value !== active) return
-  if (value.zoomMs > 0) {
-    // Bridge one 20 Hz sample and reserve the last millisecond for the
-    // confirmed exit, which also triggers sound.
-    const elapsed = Math.min(performance.now()-value.updated,50)
-    const remaining = Math.max(1,value.zoomMs-elapsed)
-    const progress = Math.max(value.zoomProgress,1 - remaining / value.zoomDurationMs)
-    value.zoomProgress = progress
-    // Fit the small starting and halfway sizes with zero slope at both ends.
-    const eased = progress ** 7 * (8 - 7 * progress)
-    const scale = initialZoomScale + (1 - initialZoomScale) * eased
-    const fade = Math.min(1,progress * value.zoomDurationMs / value.zoomFadeMs)
-    container.style.transform = 'scale('+scale+')'
-    container.style.opacity = fade * fade * (3 - 2*fade)
-    requestAnimationFrame(() => animate(value))
-    return
+// A dry relay click under a short terminal blip, synthesized for each key.
+let audio, output, grit, volume = 0
+// Never await this: a missing or busy audio device must not hold up a title.
+function openAudio() {
+  if (!audio) {
+    audio = new AudioContext()
+    const soften = new BiquadFilterNode(audio,{ type:'lowpass', frequency:5200 })
+    output = new GainNode(audio)
+    output.connect(soften).connect(audio.destination)
+    grit = audio.createBuffer(1,Math.round(audio.sampleRate * .03),audio.sampleRate)
+    const data = grit.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 6
   }
-  present(value)
+  output.gain.value = volume * 1.4
+  audio.resume().catch(error => console.warn('Unable to play typing sound',error.name))
 }
 
-function present(value) {
-  container.style.transform = ''
-  container.style.opacity = ''
-  if (!value.silent) playSound()
-  window.titles.ready(value.id)
+function key(character, quiet) {
+  if (!volume || !audio || !character.trim()) return
+  const start = audio.currentTime
+  const length = quiet ? .022 : .038
+  const pitch = 1 + (character.codePointAt(0) % 5 - 2) * .018
+  const tone = new OscillatorNode(audio,{ type:'square', frequency:(quiet ? 1760 : 1320) * pitch })
+  const envelope = new GainNode(audio,{ gain:0 })
+  envelope.gain.setValueAtTime(0,start)
+  envelope.gain.linearRampToValueAtTime(quiet ? .07 : .15,start + .002)
+  envelope.gain.exponentialRampToValueAtTime(.0001,start + length)
+  tone.connect(envelope).connect(output)
+  tone.start(start)
+  tone.stop(start + length + .01)
+  const click = new AudioBufferSourceNode(audio,{ buffer:grit })
+  click.connect(new GainNode(audio,{ gain:quiet ? .16 : .34 })).connect(output)
+  click.start(start)
 }
 
-function fit(element, maxWidth, maxHeight) {
-  if (!element.textContent) return
-  element.style.fontSize = '100px'
-  const scale = Math.min(maxWidth / element.offsetWidth, maxHeight / element.offsetHeight)
-  const size = 100 * scale
-  element.style.fontSize = size + 'px'
-  // Variable font metrics at small sizes can be wider than the 100px estimate.
-  const width = element.getBoundingClientRect().width
-  if (width > maxWidth) element.style.fontSize = (size * maxWidth / width) + 'px'
+// The untyped remainder keeps its space, so wrapping never shifts mid-word.
+function put(element, characters, count, caret) {
+  const parts = [characters.slice(0,count).join(''),'',characters.slice(count).join('')]
+  element.replaceChildren(...parts.map((text,i) => {
+    const span = document.createElement('span')
+    span.textContent = text
+    if (i === 1 && caret) span.className = 'caret'
+    if (i === 2) span.className = 'rest'
+    return span
+  }))
 }
 
-function layout() {
-  if (container.hidden) return
-  const ratio = titleWidth / originalWidth
-  fit(title, innerWidth * titleWidth / 100, innerHeight * .35 * ratio)
-  fit(subtitle, innerWidth * .78 * ratio, innerHeight * .055 * ratio)
-  subtitle.style.marginTop = (1.85 * ratio) + 'vh'
+async function type(value) {
+  const name = [...value.title]
+  // Each level ends in its own pause.
+  const levels = value.context.map((text,i) => [...text + (i < value.context.length - 1 ? ', ' : '')])
+  const surroundings = levels.flat()
+  const live = () => active === value
+  put(title,name,0)
+  put(context,surroundings,0)
+  for (let i = 1; i <= name.length; i++) {
+    put(title,name,i,true)
+    key(name[i-1],false)
+    await wait(TITLE_KEY_MS)
+    if (!live()) return false
+  }
+  let typed = 0
+  for (const level of levels) {
+    await wait(LEVEL_PAUSE_MS)
+    if (!live()) return false
+    put(title,name,name.length)
+    for (const character of level) {
+      put(context,surroundings,++typed,true)
+      key(character,true)
+      await wait(CONTEXT_KEY_MS)
+      if (!live()) return false
+    }
+  }
+  put(title,name,name.length)
+  put(context,surroundings,surroundings.length)
+  return true
 }
 
-window.addEventListener('resize', layout)
-window.titles.onTitleWidth(percent => {
-  titleWidth = percent
-  layout()
-})
-window.titles.onClear(finishSound => {
-  active = null
+function hide() {
+  body.className = ''
   container.hidden = true
-  container.style.transform = ''
-  container.style.opacity = ''
-  if (!finishSound) arrival.pause()
+}
+
+window.titles.onVolume(value => {
+  volume = value
+  if (output) output.gain.value = value * 1.4
+})
+window.titles.onPreview(async () => {
+  if (!volume) return
+  openAudio()
+  for (const character of 'New Babbage') {
+    key(character,false)
+    await wait(TITLE_KEY_MS)
+  }
+})
+window.titles.onTitleSize(percent => container.style.setProperty('--size',percent / 100))
+window.titles.onClear(fade => {
+  active = null
+  clearTimeout(hiding)
+  if (!fade) return hide()
+  body.className = 'shown fading'
+  hiding = setTimeout(hide,FADE_MS)
 })
 window.titles.listen(async message => {
-  const value = active = { ...message }
-  if (value.silent) arrival.pause()
-  if (value.zoomMs !== undefined) {
-    value.updated = performance.now()
-    value.zoomProgress = 0
+  const value = active = message
+  clearTimeout(hiding)
+  hide()
+  await fonts
+  if (active !== value) return
+  if (value.still) {
+    title.textContent = value.title
+    context.textContent = value.context.join(', ')
+  } else {
+    if (volume) openAudio()
+    title.textContent = context.textContent = ''
   }
   container.hidden = false
-  container.style.visibility = 'hidden'
-  title.textContent = value.title
-  subtitle.textContent = value.subtitle
-  await document.fonts.ready
-  if (active !== value) return
-  layout()
-  container.style.visibility = 'visible'
-  if (value.zoomMs !== undefined) animate(value)
-  else present(value)
+  body.className = 'shown'
+  if (!value.still) {
+    if (!await type(value)) return
+    body.className = 'shown settled'
+  }
+  window.titles.ready(value.id)
 })

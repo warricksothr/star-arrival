@@ -1,8 +1,8 @@
 {
-  "name": "star-big-title",
-  "productName": "Star Big Title",
-  "description": "Location titles for Star Citizen",
-  "version": "0.4.1",
+  "name": "star-arrival",
+  "productName": "StarArrival",
+  "description": "Cinematic location titles for Star Citizen",
+  "version": "0.1.0",
   "license": "MIT",
   "private": true,
   "main": "src/release.cjs",
@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@fontsource-variable/google-sans": "5.3.5",
+    "@fontsource/jura": "6.0.1",
     "@grpc/grpc-js": "1.14.7",
     "@grpc/proto-loader": "0.8.1",
     "koffi": "3.5.1"
