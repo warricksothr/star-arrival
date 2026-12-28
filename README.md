@@ -1,53 +1,90 @@
 # StarArrival
 
-Cinematic location titles for Star Citizen, in the style of classic sci-fi films. When you arrive somewhere, its name types itself out in the lower left of the screen, followed by everything around it:
+Cinematic location titles for Star Citizen, in the style of classic sci-fi
+films. When you arrive somewhere, its name types itself out in the lower left
+of the screen, followed by everything around it:
 
 ```
 New Babbage
 microTech, Stanton System
 ```
 
-It covers any named place the game reports: systems, planets, moons, stations, cities and facilities. Places hidden from the star map are not shown.
+It covers any named place the game reports: systems, planets, moons,
+stations, cities and facilities. Places hidden from the star map are not
+shown.
 
-StarArrival is a modified version of [Star Big Title](https://github.com/GrakePch/star-big-title) by GrakePCH. It reads the game's official Telemetry API and never opens the game process.
+This is an independent community project. Neither RSI nor Cloud Imperium
+Games endorses or supports it.
 
-## Run it (Windows)
+## Using it
 
-You need [Node.js](https://nodejs.org) 22 or later.
+StarArrival is one Windows program with nothing to install. It lives in the
+system tray.
 
+1. In Star Citizen, open Options > Comms, FOIP, VR & Head Tracking. Set
+   Local Services Access to Local Only and Game Telemetry to Yes.
+2. Click Game Telemetry Passphrase to copy it.
+3. Click the StarArrival icon in the tray and choose "Connect with the
+   passphrase I copied".
+
+Play in windowed or borderless mode. Press Ctrl+Alt+F8 in the game to show
+where you are now.
+
+The tray menu also plays a sample title, and sets the title size and the
+typing sound. The time before the same place shows again is
+`cooldown_seconds` in `%AppData%\StarArrival\settings.json`.
+
+Titles use the names the game shows. The font covers Latin, Greek and
+Cyrillic, so names in Chinese, Japanese or Korean do not appear correctly.
+
+## What it does with your data
+
+- It reads telemetry from the game on this computer and sends nothing
+  anywhere. It keeps no record of where you went.
+- The passphrase is encrypted by Windows for your account, in
+  `%AppData%\StarArrival`. "Forget the passphrase" deletes it.
+- It never opens the game's process or files. The title is a separate window
+  on top of the game's.
+- While connected, it checks about 30 times a second whether Ctrl, Alt and F8
+  are held. It reads no other keys.
+
+Report a problem, including a privacy one, at
+[github.com/warricksothr/star-arrival](https://github.com/warricksothr/star-arrival).
+
+## Development
+
+| Package | Purpose |
+|---|---|
+| `internal/title` | What a title says, and its pacing. The timings are constants at the top. |
+| `internal/render` | Draws a title into pixels. |
+| `internal/sound` | Synthesizes the typing. |
+| `internal/app` | Decides when a title shows. |
+| `internal/win` | The only package that talks to Windows. |
+
+Telemetry and arrival detection come from
+[sctel](https://github.com/warricksothr/sctel). Until it has a release, go.mod
+expects its source beside this repository, in `../sctel`.
+
+```sh
+just ci      # vet, gofmt, tests, the Windows build
+just sample  # draw a title into bin/, on any system
+just build   # bin/star-arrival.exe
 ```
-npm install
-npm start
-```
 
-Then connect it to the game:
+To try it without the game, play a recording with `sctel replay`. Set
+`SCTEL_PASSPHRASE` to the same thing for both programs. Titles show only over
+a window that looks like the game's, so the sample in the tray menu is the
+quicker way to see one.
 
-1. In Star Citizen, open **Options → Comms, FOIP, VR & Head Tracking**. Set **Local Services Access** to **Local Only** and **Game Telemetry** to **Yes**.
-2. Click **Game Telemetry Passphrase** to copy it. Paste it into StarArrival and click **Connect**.
+Every build is cgo-free (`CGO_ENABLED=0`).
 
-Play in windowed or borderless mode, with the game in the foreground. Closing the settings window leaves the app running in the system tray.
+## License
 
-Press **Ctrl + Alt + F8** to replay the title for where you are now.
+MIT. See [LICENSE](LICENSE). StarArrival began as a fork of
+[Star Big Title](https://github.com/GrakePch/star-big-title) by GrakePCH, and
+its arrival rules live on in sctel.
 
-## Settings
-
-- **Title size** runs from 50% to 150%.
-- **Same-location cooldown** stops a place from announcing itself again too soon (60 seconds by default).
-- **Typing sound** can be previewed, adjusted or turned off.
-- **Recording Capture Test** keeps a sample title on screen while you set up OBS. Capture the window named **StarArrival - Overlay**.
-
-The typing speed and pauses are the constants at the top of `src/overlay.js`. How long a finished title stays up is `HOLD_MS` in `src/overlay.cjs`.
-
-## Develop
-
-- `npm test` runs the unit tests.
-- `npm run check:release` runs the whole app against a fake game.
-- `npm run dist` builds a portable Windows EXE and a ZIP in `dist/`.
-
-## Privacy and licensing
-
-Telemetry stays on your PC and no flight history is saved. Your passphrase is encrypted locally so the app can reconnect. **Forget passphrase** removes it.
-
-The code is under the [MIT license](LICENSE). Chinese location names come from [TheWanderingCitizen/SCCL](https://github.com/TheWanderingCitizen/SCCL) under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The Star Citizen SDK files have their own [license](sdk/LICENSE), which requires tools like this to stay free and non-commercial. See [third-party notices](THIRD_PARTY_NOTICES.txt).
-
-Independent community project. Neither RSI nor Cloud Imperium Games endorses or supports it.
+The [Jura](https://github.com/ossobuffo/jura) font is under the
+[SIL Open Font License](internal/render/fonts/OFL.txt). The Star Citizen SDK
+schema in sctel is under the Star Citizen Developer Terms and Licence, which
+requires tools like this one to stay free and non-commercial.
