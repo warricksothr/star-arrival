@@ -18,6 +18,8 @@ type Settings struct {
 	Volume int `json:"volume"`
 	// Cooldown is how long, in seconds, before a place shows again.
 	Cooldown int `json:"cooldown_seconds"`
+	// Recording keeps the overlay where a recording program can find it.
+	Recording bool `json:"recording"`
 }
 
 // Default is what a new player gets.

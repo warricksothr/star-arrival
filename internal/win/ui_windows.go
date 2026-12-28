@@ -18,6 +18,7 @@ import (
 const (
 	timerDraw = 1
 	timerKeys = 2
+	timerRest = 3
 )
 
 // Item is a line in the tray menu. One without a Do or Sub is a label, and a
@@ -74,8 +75,10 @@ func NewUI(name string) (*UI, error) {
 	if u.hwnd, _, err = createWindowEx.Call(0, ptr(class), ptr(utf16(name)), popup, 0, 0, 0, 0, 0, 0, 0, 0); u.hwnd == 0 {
 		return nil, err
 	}
-	const topmost, transparent, toolWindow, layered, noActivate = 0x8, 0x20, 0x80, 0x80000, 0x8000000
-	u.overlay.hwnd, _, err = createWindowEx.Call(topmost|transparent|toolWindow|layered|noActivate,
+	// Not a tool window, because recording programs skip those. noActivate
+	// already keeps it off the taskbar.
+	const topmost, transparent, layered, noActivate = 0x8, 0x20, 0x80000, 0x8000000
+	u.overlay.hwnd, _, err = createWindowEx.Call(topmost|transparent|layered|noActivate,
 		ptr(class), ptr(utf16(name+" - Overlay")), popup, 0, 0, 1, 1, 0, 0, 0, 0)
 	if u.overlay.hwnd == 0 {
 		return nil, err
@@ -101,7 +104,9 @@ func (u *UI) Run() {
 		}
 		dispatchMessage.Call(ptr(&m))
 	}
+	u.overlay.hold = false
 	u.overlay.hide()
+	u.overlay.unmap()
 	u.tray(trayDelete, "", "", "")
 }
 
@@ -123,6 +128,20 @@ func (u *UI) Listen(on bool) {
 			setTimer.Call(u.hwnd, timerKeys, 30, 0)
 		} else {
 			killTimer.Call(u.hwnd, timerKeys)
+		}
+	})
+}
+
+// Hold keeps the overlay in place between titles, for a recording program.
+func (u *UI) Hold(on bool) {
+	u.do(func() {
+		u.overlay.hide()
+		u.overlay.hold = on
+		u.overlay.rest()
+		if on {
+			setTimer.Call(u.hwnd, timerRest, 500, 0)
+		} else {
+			killTimer.Call(u.hwnd, timerRest)
 		}
 	})
 }
@@ -216,6 +235,8 @@ func (u *UI) timer(id uintptr) {
 		if !u.overlay.showing {
 			killTimer.Call(u.hwnd, timerDraw)
 		}
+	case timerRest:
+		u.overlay.rest()
 	case timerKeys:
 		// Polled, because the game can keep a registered hotkey from
 		// arriving. Only this one chord is read, and only in the game.

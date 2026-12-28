@@ -34,6 +34,23 @@ The tray menu also plays a sample title, and sets the title size and the
 typing sound. The time before the same place shows again is
 `cooldown_seconds` in `%AppData%\StarArrival\settings.json`.
 
+### Recording
+
+OBS's Game Capture sees only the game, so titles need a source of their own:
+
+1. In the tray menu, turn on "Ready for recording (OBS)". The overlay then
+   stays over the game between titles, fully transparent, where OBS can find
+   it. It is off by default because a window kept over the game can cost a
+   little performance.
+2. In OBS, add a Window Capture source above the game. Choose
+   `[star-arrival.exe]: StarArrival - Overlay`, set the capture method to
+   Windows 10 (1903 and up), and turn off Capture Cursor. Place it exactly
+   where the game source is.
+
+Hide that source in OBS to leave titles out of the recording while still
+seeing them yourself. Display Capture records everything on the screen, so it
+always includes them.
+
 Titles use the names the game shows. The font covers Latin, Greek and
 Cyrillic, so names in Chinese, Japanese or Korean do not appear correctly.
 

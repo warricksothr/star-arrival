@@ -11,7 +11,7 @@ func TestSettings(t *testing.T) {
 	if s, err := Load(name); err != nil || s != Default {
 		t.Fatalf("no file: %+v, %v", s, err)
 	}
-	want := Settings{Size: 125, Volume: 0, Cooldown: 0}
+	want := Settings{Size: 125, Volume: 0, Cooldown: 0, Recording: true}
 	if err := want.Save(name); err != nil {
 		t.Fatal(err)
 	}

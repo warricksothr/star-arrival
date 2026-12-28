@@ -49,15 +49,19 @@ type Scene struct {
 	drawn         bool
 }
 
-// New lays out a title. size scales the text, with 1 as normal.
-func New(game image.Point, t title.Title, size float64) *Scene {
+// New lays out a title. size scales the text, with 1 as normal. A whole scene
+// covers the game window exactly, rather than only the part it draws on.
+func New(game image.Point, t title.Title, size float64, whole bool) *Scene {
 	w, h := float64(game.X), float64(game.Y)
 	s := &Scene{Bounds: image.Rect(0, int(h*.25), int(w*.92), game.Y)}
+	width := s.Bounds.Dx() - int(w*.055)
+	if whole {
+		s.Bounds = image.Rectangle{Max: game}
+	}
 	s.shade = shadeMask(s.Bounds.Dx(), s.Bounds.Dy(), w*.85, h*.75)
 
 	unit := max(min(w*.039, h*.069)*size, 8)
 	left := int(w * .055)
-	width := s.Bounds.Dx() - left
 	s.context = layout(regular, t.Context(), unit*.41, .17, 1.4, width)
 	s.name = layout(light, t.Name, unit, .2, 1.15, width)
 	// The last line sits a tenth of the window above its bottom edge.

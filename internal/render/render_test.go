@@ -32,7 +32,7 @@ func whiteBounds(s *Scene, pix []byte) image.Rectangle {
 
 func TestPlacement(t *testing.T) {
 	for _, game := range []image.Point{{1920, 1080}, {3440, 1440}, {1280, 720}} {
-		s := New(game, babbage, 1)
+		s := New(game, babbage, 1, false)
 		b := whiteBounds(s, draw(s, babbage.Script().Still())).Add(s.Bounds.Min)
 		left, bottom := float64(b.Min.X)/float64(game.X), 1-float64(b.Max.Y)/float64(game.Y)
 		if left < .05 || left > .065 || bottom < .095 || bottom > .125 {
@@ -44,7 +44,7 @@ func TestPlacement(t *testing.T) {
 // Premultiplied colors never exceed their alpha. Windows shows garbage when
 // they do.
 func TestPremultiplied(t *testing.T) {
-	s := New(image.Pt(1280, 720), babbage, 1)
+	s := New(image.Pt(1280, 720), babbage, 1, false)
 	l := babbage.Script().Still()
 	l.Text, l.Shade, l.Caret = .5, .5, true
 	pix := draw(s, l)
@@ -58,7 +58,7 @@ func TestPremultiplied(t *testing.T) {
 // Redrawing only what changed must give the same picture as starting fresh.
 func TestIncrementalDraw(t *testing.T) {
 	script := babbage.Script()
-	s := New(image.Pt(1280, 720), babbage, 1)
+	s := New(image.Pt(1280, 720), babbage, 1, false)
 	pix := make([]byte, s.Bounds.Dx()*s.Bounds.Dy()*4)
 	for _, k := range script.Keys {
 		l, _ := script.At(k.At)
@@ -68,14 +68,37 @@ func TestIncrementalDraw(t *testing.T) {
 		}
 	}
 	l, _ := script.At(script.Keys[len(script.Keys)-1].At)
-	if string(pix) != string(draw(New(image.Pt(1280, 720), babbage, 1), l)) {
+	if string(pix) != string(draw(New(image.Pt(1280, 720), babbage, 1, false), l)) {
 		t.Error("the pictures differ")
+	}
+}
+
+// A recording lines the scene up with the game by its size, so a whole scene
+// must put the same picture in the same place.
+func TestWholeScene(t *testing.T) {
+	game := image.Pt(1280, 720)
+	l := babbage.Script().Still()
+	part, whole := New(game, babbage, 1, false), New(game, babbage, 1, true)
+	if whole.Bounds != (image.Rectangle{Max: game}) {
+		t.Fatalf("covers %v", whole.Bounds)
+	}
+	a, b := draw(part, l), draw(whole, l)
+	for y := range game.Y {
+		for x := range game.X {
+			var want [4]byte
+			if p := image.Pt(x, y).Sub(part.Bounds.Min); image.Pt(x, y).In(part.Bounds) {
+				copy(want[:], a[(p.Y*part.Bounds.Dx()+p.X)*4:])
+			}
+			if got := [4]byte(b[(y*game.X+x)*4:]); got != want {
+				t.Fatalf("at %d,%d: %v, want %v", x, y, got, want)
+			}
+		}
 	}
 }
 
 func TestLongNamesWrapAndStayInside(t *testing.T) {
 	long := title.Title{Name: "Dupree Industrial Manufacturing Facility at the Far End of Hurston", Levels: []string{"Hurston", "Stanton System"}}
-	s := New(image.Pt(1280, 720), long, 1.5)
+	s := New(image.Pt(1280, 720), long, 1.5, false)
 	if last := s.name.chars[len(s.name.chars)-1]; last.row == 0 {
 		t.Error("did not wrap")
 	}
@@ -95,7 +118,7 @@ func TestSample(t *testing.T) {
 	script := babbage.Script()
 	mid, _ := script.At(script.Keys[17].At)
 	for name, l := range map[string]title.Look{"typing": mid, "done": script.Still()} {
-		s := New(game, babbage, 1)
+		s := New(game, babbage, 1, false)
 		pix := draw(s, l)
 		img := image.NewRGBA(image.Rectangle{Max: game})
 		for y := range game.Y {
@@ -121,7 +144,7 @@ func TestSample(t *testing.T) {
 }
 
 func BenchmarkKeyAt4K(b *testing.B) {
-	s := New(image.Pt(3840, 2160), babbage, 1)
+	s := New(image.Pt(3840, 2160), babbage, 1, false)
 	pix := make([]byte, s.Bounds.Dx()*s.Bounds.Dy()*4)
 	l := babbage.Script().Still()
 	for i := range b.N {
@@ -132,6 +155,6 @@ func BenchmarkKeyAt4K(b *testing.B) {
 
 func BenchmarkLayoutAt4K(b *testing.B) {
 	for b.Loop() {
-		New(image.Pt(3840, 2160), babbage, 1)
+		New(image.Pt(3840, 2160), babbage, 1, false)
 	}
 }

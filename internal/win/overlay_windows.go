@@ -26,14 +26,23 @@ const (
 	sample              // over the game or the desktop, to try the settings
 )
 
-// overlay is the window that draws over the game. It ignores the mouse, never
-// takes focus and is hidden between titles.
+// overlay is the window that draws over the game. It ignores the mouse and
+// never takes focus. Between titles it is hidden, unless it is held for a
+// recording.
+//
+// Recording programs find a window by its title, cannot attach to a hidden one,
+// and can be left with an old picture when it changes size. So a held overlay
+// stays in place, transparent, and exactly covers the game.
 type overlay struct {
 	hwnd uintptr
 	dc   uintptr // holds the bitmap being shown
 
 	bitmap, old uintptr
-	pix         []byte // the bitmap's pixels, in memory Windows owns
+	pix         []byte          // the bitmap's pixels, in memory Windows owns
+	at          image.Rectangle // where the bitmap goes on the screen
+	mapped      bool            // the window is on the screen, though maybe transparent
+	hold        bool
+	blanks      int // updates still to send after a title
 
 	showing  bool
 	kind     kind
@@ -63,9 +72,15 @@ func (o *overlay) show(t title.Title, k kind, size, volume float64) {
 	o.showing = true
 	play(wav)
 	o.tick()
+	o.raise()
+}
+
+// raise puts the window on the screen, over the game.
+func (o *overlay) raise() {
 	const topmost, noActivate, showWindow = ^uintptr(0), 0x10, 0x40
 	const noSize, noMove = 1, 2
 	setWindowPos.Call(o.hwnd, topmost, 0, 0, 0, 0, noActivate|showWindow|noSize|noMove)
+	o.mapped = true
 }
 
 // place returns where a title of this kind belongs now.
@@ -84,20 +99,29 @@ func (o *overlay) place(k kind) (image.Rectangle, bool) {
 
 // fit lays the title out for a game window and makes a bitmap for it.
 func (o *overlay) fit(game image.Rectangle) bool {
+	o.scene = render.New(game.Size(), o.title, o.size, o.hold)
+	o.game = game
+	return o.canvas(o.scene.Bounds.Add(game.Min))
+}
+
+// canvas makes a transparent bitmap for part of the screen.
+func (o *overlay) canvas(at image.Rectangle) bool {
+	if o.bitmap != 0 && at.Size() == o.at.Size() {
+		o.at = at
+		clear(o.pix)
+		return true
+	}
 	o.release()
-	o.scene = render.New(game.Size(), o.title, o.size)
-	b := o.scene.Bounds
-	h := bitmapInfoHeader{width: int32(b.Dx()), height: -int32(b.Dy()), planes: 1, bitCount: 32}
+	h := bitmapInfoHeader{width: int32(at.Dx()), height: -int32(at.Dy()), planes: 1, bitCount: 32}
 	h.size = uint32(unsafe.Sizeof(h))
 	var bits unsafe.Pointer
 	bitmap, _, _ := createDIBSection.Call(o.dc, ptr(&h), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
 	if bitmap == 0 {
 		return false
 	}
-	o.bitmap = bitmap
+	o.bitmap, o.at = bitmap, at
 	o.old, _, _ = selectObject.Call(o.dc, bitmap)
-	o.pix = unsafe.Slice((*byte)(bits), b.Dx()*b.Dy()*4)
-	o.game = game
+	o.pix = unsafe.Slice((*byte)(bits), at.Dx()*at.Dy()*4)
 	return true
 }
 
@@ -106,7 +130,51 @@ func (o *overlay) release() {
 		selectObject.Call(o.dc, o.old)
 		deleteObject.Call(o.bitmap)
 	}
-	o.bitmap, o.pix, o.scene = 0, nil, nil
+	o.bitmap, o.pix = 0, nil
+}
+
+// present puts the bitmap on the screen.
+func (o *overlay) present(alpha byte) {
+	gdiFlush.Call()
+	at := point{int32(o.at.Min.X), int32(o.at.Min.Y)}
+	dim, from := size{int32(o.at.Dx()), int32(o.at.Dy())}, point{}
+	const useAlpha = 2
+	blend := blendFunction{alpha: alpha, format: 1} // the pixels carry their own alpha too
+	updateLayeredWindow.Call(o.hwnd, 0, ptr(&at), ptr(&dim), o.dc, ptr(&from), 0, ptr(&blend), useAlpha)
+}
+
+// rest keeps a held overlay over the game between titles, and takes it away
+// when the game is gone.
+func (o *overlay) rest() {
+	if o.showing {
+		return
+	}
+	game, ok := findGame()
+	if !o.hold || !ok {
+		o.unmap()
+		return
+	}
+	if o.mapped && o.at == game {
+		// Wine can show the last trace of a fading title until there is
+		// another update, and a recording would keep it.
+		if o.blanks > 0 {
+			o.blanks--
+			o.present(255)
+		}
+		return
+	}
+	if o.canvas(game) {
+		o.present(255)
+		o.raise()
+	}
+}
+
+func (o *overlay) unmap() {
+	if o.mapped {
+		showWindow.Call(o.hwnd, 0)
+		o.mapped = false
+	}
+	o.release()
 }
 
 // tick draws the title as it should look now.
@@ -129,16 +197,8 @@ func (o *overlay) tick() {
 		return
 	}
 	alpha := byte(look.All * 255)
-	blend := blendFunction{alpha: alpha, format: 1} // the pixels carry their own alpha too
-	const useAlpha = 2
-	if o.scene.Draw(o.pix, look) {
-		gdiFlush.Call()
-		b := o.scene.Bounds
-		at := point{int32(o.game.Min.X + b.Min.X), int32(o.game.Min.Y + b.Min.Y)}
-		dim, from := size{int32(b.Dx()), int32(b.Dy())}, point{}
-		updateLayeredWindow.Call(o.hwnd, 0, ptr(&at), ptr(&dim), o.dc, ptr(&from), 0, ptr(&blend), useAlpha)
-	} else if alpha != o.alpha {
-		updateLayeredWindow.Call(o.hwnd, 0, 0, 0, 0, 0, 0, ptr(&blend), useAlpha)
+	if o.scene.Draw(o.pix, look) || alpha != o.alpha {
+		o.present(alpha)
 	}
 	o.alpha = alpha
 }
@@ -148,9 +208,16 @@ func (o *overlay) hide() {
 		return
 	}
 	o.showing = false
-	showWindow.Call(o.hwnd, 0)
+	o.scene = nil
 	play(nil)
-	o.release()
+	if !o.hold {
+		o.unmap()
+		return
+	}
+	clear(o.pix)
+	o.present(255)
+	o.blanks = 2
+	o.rest()
 }
 
 var gameTitle = regexp.MustCompile(`(?i)^Star Citizen\b`)
@@ -170,6 +237,24 @@ func gameWindow(hwnd uintptr) (image.Rectangle, bool) {
 	}
 	b := image.Rect(0, 0, int(r.right), int(r.bottom)).Add(image.Pt(int(origin.x), int(origin.y)))
 	return b, !b.Empty()
+}
+
+// findGame returns where the game draws, whether or not it is in front.
+func findGame() (image.Rectangle, bool) {
+	class := utf16("CryENGINE")
+	for hwnd := uintptr(0); ; {
+		hwnd, _, _ = findWindowEx.Call(0, hwnd, ptr(class), 0)
+		if hwnd == 0 {
+			return image.Rectangle{}, false
+		}
+		visible, _, _ := isWindowVisible.Call(hwnd)
+		minimized, _, _ := isIconic.Call(hwnd)
+		if visible != 0 && minimized == 0 {
+			if game, ok := gameWindow(hwnd); ok {
+				return game, true
+			}
+		}
+	}
 }
 
 // playing keeps the sound in memory while Windows reads it.

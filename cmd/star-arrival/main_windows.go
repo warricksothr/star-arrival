@@ -59,6 +59,7 @@ func main() {
 	}
 	p.guide = app.New(screen{ui}, time.Duration(p.settings.Cooldown)*time.Second)
 	ui.Menu, ui.Replay, ui.Style = p.menu, p.guide.Replay, p.style
+	ui.Hold(p.settings.Recording)
 
 	// The variable is for trying things out with sctel replay.
 	if pass := os.Getenv("SCTEL_PASSPHRASE"); pass != "" {
@@ -219,9 +220,25 @@ func (p *program) menu() []win.Item {
 			func(s *settings.Settings, v int) { s.Size = v })},
 		win.Item{Text: "Typing sound", Sub: p.choices(s.Volume, []choice{{"Off", 0}, {"Quiet", 18}, {"Normal", 35}, {"Loud", 70}},
 			func(s *settings.Settings, v int) { s.Volume = v })},
+		win.Item{Text: "Ready for recording (OBS)", Checked: s.Recording, Do: func() {
+			s := p.change(func(s *settings.Settings) { s.Recording = !s.Recording })
+			p.ui.Hold(s.Recording)
+		}},
 		win.Item{},
 		win.Item{Text: "Quit", Do: p.ui.Quit},
 	)
+}
+
+// change edits the settings, saves them and returns them.
+func (p *program) change(edit func(*settings.Settings)) settings.Settings {
+	p.mu.Lock()
+	edit(&p.settings)
+	s := p.settings
+	p.mu.Unlock()
+	if err := s.Save(p.settingsFile); err != nil {
+		p.ui.Notify("The setting was not saved", err.Error())
+	}
+	return s
 }
 
 type choice struct {
@@ -234,13 +251,7 @@ func (p *program) choices(now int, all []choice, set func(*settings.Settings, in
 	var items []win.Item
 	for _, c := range all {
 		items = append(items, win.Item{Text: c.text, Checked: c.value == now, Do: func() {
-			p.mu.Lock()
-			set(&p.settings, c.value)
-			s := p.settings
-			p.mu.Unlock()
-			if err := s.Save(p.settingsFile); err != nil {
-				p.ui.Notify("The setting was not saved", err.Error())
-			}
+			p.change(func(s *settings.Settings) { set(s, c.value) })
 			p.ui.Sample(sample)
 		}})
 	}
