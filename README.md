@@ -19,8 +19,11 @@ Games endorses or supports it.
 
 ## Using it
 
-StarArrival is one Windows program with nothing to install. It lives in the
-system tray.
+StarArrival is one Windows program with nothing to install. Download
+`star-arrival.exe` from
+[Releases](https://github.com/warricksothr/star-arrival/releases) and run it.
+It lives in the system tray. It is not signed, so Windows may ask before
+running it the first time; `SHA256SUMS` beside it is there to check it against.
 
 1. In Star Citizen, open Options > Comms, FOIP, VR & Head Tracking. Set
    Local Services Access to Local Only and Game Telemetry to Yes.
@@ -98,7 +101,8 @@ just ci      # vet, gofmt, tests, the Windows build
 just sample  # draw a title into bin/, on any system
 just build   # bin/star-arrival.exe, from any system
 just run     # from WSL: build it, close the running copy, start the new one
-just tag v0.1.0-test1  # publish a build
+just tag v0.1.1-test1  # publish a build
+just notices # rebuild THIRD_PARTY_NOTICES.txt after changing a dependency
 ```
 
 `just run` keeps its copy in `%LocalAppData%\StarArrival`. `just tag` pushes a
@@ -117,7 +121,9 @@ Every build is cgo-free (`CGO_ENABLED=0`).
 
 ## License
 
-MIT. See [LICENSE](LICENSE). StarArrival began as a fork of
+MIT. See [LICENSE](LICENSE), and
+[THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for what the program is built
+with. StarArrival began as a fork of
 [Star Big Title](https://github.com/GrakePch/star-big-title) by GrakePCH, and
 its arrival rules live on in sctel.
 

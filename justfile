@@ -53,7 +53,7 @@ run: build
 
 alias dev := run
 
-# A version with a dash, such as v0.1.0-test1, is published as a pre-release.
+# A version with a dash, such as v0.1.1-test1, is published as a pre-release.
 # Tag HEAD and push the tag, which makes GitHub build and publish it.
 tag VERSION: ci
     #!/usr/bin/env bash
@@ -82,6 +82,10 @@ test:
 sample:
     @mkdir -p bin
     SAMPLE="$PWD/bin" go test -count=1 -run TestSample ./internal/render
+
+# Rebuild THIRD_PARTY_NOTICES.txt from the modules the program links.
+notices:
+    ./notices.sh
 
 # go vet, for this platform and for Windows.
 vet:
