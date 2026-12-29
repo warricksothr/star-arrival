@@ -10,6 +10,10 @@ New Babbage
 microTech, Stanton System
 ```
 
+<p align="center">
+  <img src="docs/levski.webp" width="800" alt="A ship drops out of quantum travel in front of an asteroid cluster. In the lower left of the cockpit view, &quot;Levski&quot; types itself out, then &quot;Nyx System&quot; beneath it, and both fade away.">
+</p>
+
 It covers any named place the game reports: systems, planets, moons,
 stations, cities and facilities. Places hidden from the star map are not
 shown.
